@@ -62,6 +62,15 @@ resource "cloudflare_dns_record" "dev" {
   proxied = true
 }
 
+# TLS 1.0 and 1.1 are deprecated (RFC 8996), and Cloudflare accepts them unless
+# told otherwise. Applies to every proxied name in the zone. The API token needs
+# the "Zone Settings: Edit" permission.
+resource "cloudflare_zone_setting" "min_tls_version" {
+  zone_id    = var.cloudflare_zone_id
+  setting_id = "min_tls_version"
+  value      = "1.2"
+}
+
 # Mail. The club's mail is Google Workspace; its MX record was added by hand.
 # SPF and DMARC tell receivers that the domain's mail comes only from Google,
 # so the bills the website sends (nextjs/docs/MAIL_SETUP.md) aren't taken for
