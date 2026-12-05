@@ -52,18 +52,37 @@ jobs:
   create-runner:
     name: Pick a runner (homelab or Hetzner Cloud)
     needs: check-inputs
+    # For its BWS_ACCESS_TOKEN; no approval needed
+    environment: development
     runs-on: ubuntu-24.04
     outputs:
       label: ${{ steps.homelab.outputs.available == 'true' && 'homelab' || steps.create-hcloud-runner.outputs.label }}
       server_id: ${{ steps.create-hcloud-runner.outputs.server_id }}
     steps:
+      - name: Get the secrets from Bitwarden
+        uses: bitwarden/sm-action@1238aae8fc64b212641190a9227c8a734ab1a793 # v3.0.1
+        with:
+          access_token: ${{ secrets.BWS_ACCESS_TOKEN }}
+          cloud_region: us
+          secrets: |
+            3b797b3e-c42b-4e73-a826-b50f0153be0f > GH_APP_PRIVATE_KEY
+            bca16fcb-9647-4a11-8e27-b51000addf7f > HETZNER_API_TOKEN
+
+      - name: Get the GitHub App's token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: Iv23linr8ABNCMheQaUx
+          private-key: ${{ env.GH_APP_PRIVATE_KEY }}
+          permission-administration: write
+
       # The self-hosted runner labelled `homelab` reaches salko0 over a VPN. It takes the job
       # when it's online and idle; otherwise a Hetzner Cloud runner is created as before.
       # USE_HOMELAB_RUNNER=false (repository variable) always creates a Hetzner runner.
       - name: Check the homelab runner
         id: homelab
         env:
-          GH_TOKEN: ${{ secrets.HETZNER_GHA_RUNNER_PAT }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           REPOSITORY: ${{ github.repository }}
           USE_HOMELAB_RUNNER: ${{ vars.USE_HOMELAB_RUNNER }}
         run: |
@@ -86,8 +105,8 @@ jobs:
         uses: Cyclenerd/hcloud-github-runner@94a0a4aa750d832b48cc0f66d24ed56c3fe69448 # v1.4.1
         with:
           mode: create
-          github_token: ${{ secrets.HETZNER_GHA_RUNNER_PAT }}
-          hcloud_token: ${{ secrets.HETZNER_API_TOKEN }}
+          github_token: ${{ steps.app-token.outputs.token }}
+          hcloud_token: ${{ env.HETZNER_API_TOKEN }}
           network: ${{ secrets.HETZNER_NETWORK_ID }}
           ssh_key: ${{ secrets.HETZNER_GHA_RUNNER_SSH_KEY_ID }}
           server_type: cx23
@@ -156,10 +175,24 @@ jobs:
           sparse-checkout: |
             postgres/init/
 
+      - name: Get the secrets from Bitwarden
+        uses: bitwarden/sm-action@1238aae8fc64b212641190a9227c8a734ab1a793 # v3.0.1
+        with:
+          access_token: ${{ secrets.BWS_ACCESS_TOKEN }}
+          cloud_region: us
+          secrets: |
+            584f1432-e674-465a-ac7a-b50f0148474d > VPS_PRIVATE_KEY
+            3fca15e5-7c7b-47f7-891f-b50f01591d58 > APP_DB_PASSWORD
+            f5e047a0-f738-4403-8050-b50f0159f87f > NEXTAUTH_SECRET
+            52bb1b18-2bc5-464a-bf60-b50f0159daa9 > GOOGLE_CLIENT_ID
+            c98e60a0-9582-40ac-81ec-b50f0159e844 > GOOGLE_CLIENT_SECRET
+            8ac7cd3d-19f1-4256-9232-b50f015a7bc2 > UMAMI_APP_SECRET
+            ${{ vars.BWS_ID_POSTGRES_PASSWORD }} > POSTGRES_PASSWORD
+
       - name: Setup SSH
         run: |
           mkdir -p ~/.ssh
-          echo "${{ secrets.VPS_PRIVATE_KEY }}" | tr -d '\r' > ~/.ssh/id_ed25519
+          printf '%s\n' "$VPS_PRIVATE_KEY" | tr -d '\r' > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
           ssh-keyscan -H ${{ vars.SERVER_IP_SALKO0 }} >> ~/.ssh/known_hosts
 
@@ -194,6 +227,14 @@ jobs:
 
       - name: Deploy APP to SERVER
         env:
+          # Not set anywhere yet: still GitHub secrets
+          GOOGLE_SHEETS_ID: ${{ secrets.GOOGLE_SHEETS_ID }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          MAIL_FROM: ${{ secrets.MAIL_FROM }}
+          MAIL_REFRESH_TOKEN: ${{ secrets.MAIL_REFRESH_TOKEN }}
+          MAIL_GMAIL_CLIENT_ID: ${{ secrets.MAIL_GMAIL_CLIENT_ID }}
+          MAIL_GMAIL_CLIENT_SECRET: ${{ secrets.MAIL_GMAIL_CLIENT_SECRET }}
+          MAIL_REDIRECT_TO: ${{ secrets.MAIL_REDIRECT_TO }}
           BRANCH_SUFFIX: "prod"
           NODE_ENV: "production"
           CONTAINER_PORT: "3000"
@@ -210,7 +251,14 @@ jobs:
           NEXTAUTH_URL: "https://${{ env.HOST_URL }}"
         run: |
           echo "Deploying to production environment..."
-          ssh -i ~/.ssh/id_ed25519 salko@${{ vars.SERVER_IP_SALKO0 }} << "EOF"
+          # { } makes bash read the whole script before it runs any of it, so no
+          # command can eat the rest from stdin
+          {
+            for name in POSTGRES_PASSWORD APP_DB_PASSWORD NEXTAUTH_SECRET GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET GOOGLE_SHEETS_ID GOOGLE_SERVICE_ACCOUNT_JSON MAIL_FROM MAIL_REFRESH_TOKEN MAIL_GMAIL_CLIENT_ID MAIL_GMAIL_CLIENT_SECRET MAIL_REDIRECT_TO; do
+              printf 'export %s=%q\n' "$name" "${!name}"
+            done
+            echo '{'
+            cat <<"EOF"
             # Umami's own database password, made on the server once and kept
             # there (it used to be the superuser's). Hex, so it needs no quoting.
             if [ ! -s .umami-db-password ]; then
@@ -234,15 +282,15 @@ jobs:
             echo "IMAGE_VERSION=${{ env.IMAGE_VERSION }}" >> .env.prod
             echo "PGPORT=${{ env.PGPORT }}" >> .env.prod
             echo "POSTGRES_USER=${{ env.POSTGRES_USER }}" >> .env.prod
-            echo "POSTGRES_PASSWORD=${{ secrets.POSTGRES_PASSWORD }}" >> .env.prod
+            echo "POSTGRES_PASSWORD=$POSTGRES_PASSWORD" >> .env.prod
             echo "POSTGRES_DB=${{ env.POSTGRES_DB }}" >> .env.prod
             echo "APP_DB_USER=${{ env.APP_DB_USER }}" >> .env.prod
-            echo "APP_DB_PASSWORD=${{ secrets.APP_DB_PASSWORD }}" >> .env.prod
+            echo "APP_DB_PASSWORD=$APP_DB_PASSWORD" >> .env.prod
             echo "PGTZ=UTC" >> .env.prod
             echo "NEXTAUTH_URL=${{ env.NEXTAUTH_URL }}" >> .env.prod
-            echo "NEXTAUTH_SECRET=${{ secrets.NEXTAUTH_SECRET }}" >> .env.prod
-            echo "GOOGLE_CLIENT_ID=${{ secrets.GOOGLE_CLIENT_ID }}" >> .env.prod
-            echo "GOOGLE_CLIENT_SECRET=${{ secrets.GOOGLE_CLIENT_SECRET }}" >> .env.prod
+            echo "NEXTAUTH_SECRET=$NEXTAUTH_SECRET" >> .env.prod
+            echo "GOOGLE_CLIENT_ID=$GOOGLE_CLIENT_ID" >> .env.prod
+            echo "GOOGLE_CLIENT_SECRET=$GOOGLE_CLIENT_SECRET" >> .env.prod
             echo "UMAMI_DB_USER=${{ env.UMAMI_DB_USER }}" >> .env.prod
             # Used only when a new database is created (06-create-umami-db.sql)
             echo "UMAMI_DB_PASSWORD=$umami_password" >> .env.prod
@@ -260,14 +308,14 @@ jobs:
             echo "MAIL_MODE=${{ vars.MAIL_MODE }}" >> .env.prod
             # The club's flight log sheet (nextjs/docs/FLIGHT_LOG_SETUP.md); the key
             # is base64-encoded so its quotes and line breaks survive the env file
-            echo "FLIGHT_LOG_SPREADSHEET_ID=${{ secrets.GOOGLE_SHEETS_ID }}" >> .env.prod
-            echo "GOOGLE_SERVICE_ACCOUNT_KEY=$(printf '%s' '${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}' | base64 -w0)" >> .env.prod
+            echo "FLIGHT_LOG_SPREADSHEET_ID=$GOOGLE_SHEETS_ID" >> .env.prod
+            echo "GOOGLE_SERVICE_ACCOUNT_KEY=$(printf '%s' "$GOOGLE_SERVICE_ACCOUNT_JSON" | base64 -w0)" >> .env.prod
             # The club's mail account (nextjs/docs/MAIL_SETUP.md)
-            echo "MAIL_FROM=${{ secrets.MAIL_FROM }}" >> .env.prod
-            echo "MAIL_REFRESH_TOKEN=${{ secrets.MAIL_REFRESH_TOKEN }}" >> .env.prod
-            echo "MAIL_GMAIL_CLIENT_ID=${{ secrets.MAIL_GMAIL_CLIENT_ID }}" >> .env.prod
-            echo "MAIL_GMAIL_CLIENT_SECRET=${{ secrets.MAIL_GMAIL_CLIENT_SECRET }}" >> .env.prod
-            echo "MAIL_REDIRECT_TO=${{ secrets.MAIL_REDIRECT_TO }}" >> .env.prod
+            echo "MAIL_FROM=$MAIL_FROM" >> .env.prod
+            echo "MAIL_REFRESH_TOKEN=$MAIL_REFRESH_TOKEN" >> .env.prod
+            echo "MAIL_GMAIL_CLIENT_ID=$MAIL_GMAIL_CLIENT_ID" >> .env.prod
+            echo "MAIL_GMAIL_CLIENT_SECRET=$MAIL_GMAIL_CLIENT_SECRET" >> .env.prod
+            echo "MAIL_REDIRECT_TO=$MAIL_REDIRECT_TO" >> .env.prod
 
             # Ensure the environment variables are written before proceeding
             echo ".env.prod file created with environment variables."
@@ -306,18 +354,23 @@ jobs:
 
             echo "Deployment complete."
           EOF
+            echo '} </dev/null'
+          } | ssh -i ~/.ssh/id_ed25519 salko@${{ vars.SERVER_IP_SALKO0 }} bash -s
 
       - name: Update monitoring secrets
-        env:
-          GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
-          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
-          UMAMI_APP_SECRET: ${{ secrets.UMAMI_APP_SECRET }}
         run: |
           echo "Updating monitoring secrets..."
-          ssh -i ~/.ssh/id_ed25519 salko@${{ vars.SERVER_IP_SALKO0 }} << 'EOF'
+          # { } makes bash read the whole script before it runs any of it, so no
+          # command can eat the rest from stdin
+          {
+            for name in POSTGRES_PASSWORD UMAMI_APP_SECRET; do
+              printf 'export %s=%q\n' "$name" "${!name}"
+            done
+            echo '{'
+            cat <<'EOF'
             # Update .env.monitoring with prod secrets. The exporter logs in as
             # the superuser (POSTGRES_USER), with the password URL-encoded
-            password_url=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' '${{ env.POSTGRES_PASSWORD }}')
+            password_url=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$POSTGRES_PASSWORD")
             sed -i '/^PROD_POSTGRES_EXPORTER_DSN=/d' .env.monitoring
             echo "PROD_POSTGRES_EXPORTER_DSN=postgresql://salko_admin:${password_url}@salko-postgres-prod:5432/salko?sslmode=disable" >> .env.monitoring
             chmod 600 .env.monitoring
@@ -333,7 +386,7 @@ jobs:
             else
               echo "⚠️ Umami's database password was not changed; it keeps its old URL"
             fi
-            sed -i "s|^APP_SECRET=.*|APP_SECRET=${{ env.UMAMI_APP_SECRET }}|" .env.monitoring || true
+            sed -i "s|^APP_SECRET=.*|APP_SECRET=$UMAMI_APP_SECRET|" .env.monitoring || true
             echo "✅ Monitoring secrets updated"
 
             # Recreate the services whose settings changed: a restart would
@@ -347,6 +400,8 @@ jobs:
               docker compose --env-file .env.monitoring -f docker-compose.monitoring.yaml up -d || true
             fi
           EOF
+            echo '} </dev/null'
+          } | ssh -i ~/.ssh/id_ed25519 salko@${{ vars.SERVER_IP_SALKO0 }} bash -s
 
       - name: Notify success
         if: ${{ success() }}
@@ -378,14 +433,33 @@ jobs:
     needs:
       - create-runner
       - deploy
+    # For its BWS_ACCESS_TOKEN; no approval needed
+    environment: development
     runs-on: ubuntu-24.04
     if: ${{ always() && needs.create-runner.outputs.server_id != '' }}
     steps:
+      - name: Get the secrets from Bitwarden
+        uses: bitwarden/sm-action@1238aae8fc64b212641190a9227c8a734ab1a793 # v3.0.1
+        with:
+          access_token: ${{ secrets.BWS_ACCESS_TOKEN }}
+          cloud_region: us
+          secrets: |
+            3b797b3e-c42b-4e73-a826-b50f0153be0f > GH_APP_PRIVATE_KEY
+            bca16fcb-9647-4a11-8e27-b51000addf7f > HETZNER_API_TOKEN
+
+      - name: Get the GitHub App's token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: Iv23linr8ABNCMheQaUx
+          private-key: ${{ env.GH_APP_PRIVATE_KEY }}
+          permission-administration: write
+
       - name: Delete runner
         uses: Cyclenerd/hcloud-github-runner@94a0a4aa750d832b48cc0f66d24ed56c3fe69448 # v1.4.1
         with:
           mode: delete
-          github_token: ${{ secrets.HETZNER_GHA_RUNNER_PAT }}
-          hcloud_token: ${{ secrets.HETZNER_API_TOKEN }}
+          github_token: ${{ steps.app-token.outputs.token }}
+          hcloud_token: ${{ env.HETZNER_API_TOKEN }}
           name: ${{ needs.create-runner.outputs.label }}
           server_id: ${{ needs.create-runner.outputs.server_id }}

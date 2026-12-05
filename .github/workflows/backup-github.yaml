@@ -24,17 +24,26 @@ jobs:
     name: Copy to the shared drive
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    # For its BWS_ACCESS_TOKEN; no approval needed
+    environment: development
 
     steps:
-      # Nothing is printed from the secrets, only whether they are set.
+      # R2's keys; the Drive key is not set up yet and stays a GitHub secret
+      - name: Get the secrets from Bitwarden
+        uses: bitwarden/sm-action@1238aae8fc64b212641190a9227c8a734ab1a793 # v3.0.1
+        with:
+          access_token: ${{ secrets.BWS_ACCESS_TOKEN }}
+          cloud_region: us
+          secrets: |
+            ded228af-6d75-4e2d-b137-b51000adfc18 > R2_KEY
+            43ad5455-d8c1-4288-b965-b51000ae099e > R2_SECRET
+
       - name: Check the settings
         id: settings
         env:
           SA_JSON: ${{ secrets.BACKUP_DRIVE_CI_SA_JSON }}
           DRIVE_ID: ${{ vars.BACKUP_DRIVE_ID }}
           RECIPIENTS: ${{ vars.BACKUP_AGE_RECIPIENTS }}
-          R2_KEY: ${{ secrets.CF_BUCKET_ACCESS_KEY }}
-          R2_SECRET: ${{ secrets.CF_BUCKET_SECRET_KEY }}
         run: |
           if [ -z "$SA_JSON" ]; then
             echo "::notice title=Weekly copy off::The secret BACKUP_DRIVE_CI_SA_JSON is not set, so nothing was copied (nextjs/docs/BACKUP_GITHUB.md)."
@@ -101,6 +110,6 @@ jobs:
           RCLONE_CONFIG_R2_PROVIDER: Cloudflare
           RCLONE_CONFIG_R2_REGION: auto
           RCLONE_CONFIG_R2_ENDPOINT: https://b60de3b655609a784e6dff508195806d.r2.cloudflarestorage.com
-          RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ secrets.CF_BUCKET_ACCESS_KEY }}
-          RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ secrets.CF_BUCKET_SECRET_KEY }}
+          RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ env.R2_KEY }}
+          RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ env.R2_SECRET }}
         run: .github/scripts/backup-github.sh

@@ -20,18 +20,37 @@ jobs:
   create-runner:
     name: Pick a runner (homelab or Hetzner Cloud)
     needs: check-branch
+    # For its BWS_ACCESS_TOKEN; no approval needed
+    environment: development
     runs-on: ubuntu-24.04
     outputs:
       label: ${{ steps.homelab.outputs.available == 'true' && 'homelab' || steps.create-hcloud-runner.outputs.label }}
       server_id: ${{ steps.create-hcloud-runner.outputs.server_id }}
     steps:
+      - name: Get the secrets from Bitwarden
+        uses: bitwarden/sm-action@1238aae8fc64b212641190a9227c8a734ab1a793 # v3.0.1
+        with:
+          access_token: ${{ secrets.BWS_ACCESS_TOKEN }}
+          cloud_region: us
+          secrets: |
+            3b797b3e-c42b-4e73-a826-b50f0153be0f > GH_APP_PRIVATE_KEY
+            bca16fcb-9647-4a11-8e27-b51000addf7f > HETZNER_API_TOKEN
+
+      - name: Get the GitHub App's token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: Iv23linr8ABNCMheQaUx
+          private-key: ${{ env.GH_APP_PRIVATE_KEY }}
+          permission-administration: write
+
       # The self-hosted runner labelled `homelab` reaches salko0 over a VPN. It takes the job
       # when it's online and idle; otherwise a Hetzner Cloud runner is created as before.
       # USE_HOMELAB_RUNNER=false (repository variable) always creates a Hetzner runner.
       - name: Check the homelab runner
         id: homelab
         env:
-          GH_TOKEN: ${{ secrets.HETZNER_GHA_RUNNER_PAT }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           REPOSITORY: ${{ github.repository }}
           USE_HOMELAB_RUNNER: ${{ vars.USE_HOMELAB_RUNNER }}
         run: |
@@ -54,8 +73,8 @@ jobs:
         uses: Cyclenerd/hcloud-github-runner@94a0a4aa750d832b48cc0f66d24ed56c3fe69448 # v1.4.1
         with:
           mode: create
-          github_token: ${{ secrets.HETZNER_GHA_RUNNER_PAT }}
-          hcloud_token: ${{ secrets.HETZNER_API_TOKEN }}
+          github_token: ${{ steps.app-token.outputs.token }}
+          hcloud_token: ${{ env.HETZNER_API_TOKEN }}
           network: ${{ secrets.HETZNER_NETWORK_ID }}
           ssh_key: ${{ secrets.HETZNER_GHA_RUNNER_SSH_KEY_ID }}
           server_type: cx23
@@ -101,16 +120,27 @@ jobs:
 
   deploy:
     needs: create-runner
+    # Production's secrets: a run waits for approval
+    environment: production
     runs-on: ${{ needs.create-runner.outputs.label }}
 
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Get the secrets from Bitwarden
+        uses: bitwarden/sm-action@1238aae8fc64b212641190a9227c8a734ab1a793 # v3.0.1
+        with:
+          access_token: ${{ secrets.BWS_ACCESS_TOKEN }}
+          cloud_region: us
+          secrets: |
+            584f1432-e674-465a-ac7a-b50f0148474d > VPS_PRIVATE_KEY
+            be37fe47-f961-4cb6-813d-b51000ab2b1d > CF_API_TOKEN
+
       - name: Setup SSH
         run: |
           mkdir -p ~/.ssh
-          echo "${{ secrets.VPS_PRIVATE_KEY }}" | tr -d '\r' > ~/.ssh/id_ed25519
+          printf '%s\n' "$VPS_PRIVATE_KEY" | tr -d '\r' > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
           ssh-keyscan -H ${{ vars.SERVER_IP_SALKO0 }} >> ~/.ssh/known_hosts
 
@@ -121,14 +151,21 @@ jobs:
 
       - name: Deploy to SERVER
         run: |
-          ssh -i ~/.ssh/id_ed25519 salko@${{ vars.SERVER_IP_SALKO0 }} << "EOF"
+          # { } makes bash read the whole script before it runs any of it, so no
+          # command can eat the rest from stdin
+          {
+            for name in CF_API_TOKEN; do
+              printf 'export %s=%q\n' "$name" "${!name}"
+            done
+            echo '{'
+            cat <<"EOF"
             cd traefik/
 
             # Create or clear the .env.traefik file
             > .env.traefik
 
             # Append environment variables one by one
-            echo "CF_DNS_API_TOKEN=${{ secrets.CF_API_TOKEN }}" >> .env.traefik
+            echo "CF_DNS_API_TOKEN=$CF_API_TOKEN" >> .env.traefik
 
             # Ensure the environment variables are written before proceeding
             echo ".env.traefik file created with environment variables."
@@ -148,20 +185,41 @@ jobs:
 
             echo "Deployment complete."
           EOF
+            echo '} </dev/null'
+          } | ssh -i ~/.ssh/id_ed25519 salko@${{ vars.SERVER_IP_SALKO0 }} bash -s
 
   delete-runner:
     name: Delete Hetzner Cloud runner
     needs:
       - create-runner
       - deploy
+    # For its BWS_ACCESS_TOKEN; no approval needed
+    environment: development
     runs-on: ubuntu-24.04
     if: ${{ always() && needs.create-runner.outputs.server_id != '' }}
     steps:
+      - name: Get the secrets from Bitwarden
+        uses: bitwarden/sm-action@1238aae8fc64b212641190a9227c8a734ab1a793 # v3.0.1
+        with:
+          access_token: ${{ secrets.BWS_ACCESS_TOKEN }}
+          cloud_region: us
+          secrets: |
+            3b797b3e-c42b-4e73-a826-b50f0153be0f > GH_APP_PRIVATE_KEY
+            bca16fcb-9647-4a11-8e27-b51000addf7f > HETZNER_API_TOKEN
+
+      - name: Get the GitHub App's token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: Iv23linr8ABNCMheQaUx
+          private-key: ${{ env.GH_APP_PRIVATE_KEY }}
+          permission-administration: write
+
       - name: Delete runner
         uses: Cyclenerd/hcloud-github-runner@94a0a4aa750d832b48cc0f66d24ed56c3fe69448 # v1.4.1
         with:
           mode: delete
-          github_token: ${{ secrets.HETZNER_GHA_RUNNER_PAT }}
-          hcloud_token: ${{ secrets.HETZNER_API_TOKEN }}
+          github_token: ${{ steps.app-token.outputs.token }}
+          hcloud_token: ${{ env.HETZNER_API_TOKEN }}
           name: ${{ needs.create-runner.outputs.label }}
           server_id: ${{ needs.create-runner.outputs.server_id }}
