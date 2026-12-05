@@ -44,17 +44,17 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.head_ref || github.ref_name }}
           sparse-checkout: |
             nextjs
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4.4.1
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Log into registry
-        uses: docker/login-action@v4.7.0
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
@@ -62,8 +62,10 @@ jobs:
 
       - name: Determine next image version
         id: image-version
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
         run: |
-          package_name="salko_website-nextjs-${{ github.head_ref || github.ref_name }}"
+          package_name="salko_website-nextjs-$BRANCH"
 
           # Fetch package versions from GitHub Container Registry
           latest_version=$(curl -s -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
@@ -92,7 +94,7 @@ jobs:
 
       - name: Extract Docker metadata
         id: meta
-        uses: docker/metadata-action@v6.2.0
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
@@ -104,7 +106,7 @@ jobs:
             org.opencontainers.image.created=${{ github.event.head_commit.timestamp }}
 
       - name: Build and push Docker image
-        uses: docker/build-push-action@v7.4.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ./nextjs
           push: true
@@ -137,7 +139,10 @@ jobs:
             -f image_version="$VERSION" -f branch_name="$BRANCH"
 
       - name: Notify deployment
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          VERSION: ${{ needs.build-and-publish.outputs.new_version }}
         run: |
-          echo "Deployment triggered for version ${{ needs.build-and-publish.outputs.new_version }} in branch ${{ github.head_ref || github.ref_name }}."
+          echo "Deployment triggered for version $VERSION in branch $BRANCH."
           # TODO: Add notification logic here
           # e.g., send a message to Discord, email etc.

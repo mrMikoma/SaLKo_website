@@ -104,7 +104,7 @@ variable "github_app_installation_id" {
 }
 
 variable "github_app_private_key_pem" {
-  description = "Path to GitHub App private key file"
+  description = "GitHub App private key: the PEM, or the PEM base64-encoded"
   type        = string
 }
 
@@ -118,4 +118,10 @@ variable "github_main_username" {
   description = "GitHub main user for the salko"
   type        = string
   default     = "mrMikoma"
+}
+
+variable "cloudflare_account_id" {
+  description = "Cloudflare account that holds the R2 buckets (not secret: it is in the state backend's address)"
+  type        = string
+  default     = "b60de3b655609a784e6dff508195806d"
 }
