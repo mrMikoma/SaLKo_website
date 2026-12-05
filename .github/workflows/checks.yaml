@@ -40,7 +40,7 @@ jobs:
       # A pull request's checkout is its merge into the base branch, whose
       # first parent is the base
       - name: Checkout repository
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
 
@@ -96,14 +96,14 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
 
       # The runner's own Compose still wants the env files that live on the
       # server, even with --no-env-resolution
       - name: Set up Docker Compose
-        uses: docker/setup-compose-action@v2.4.0
+        uses: docker/setup-compose-action@54042514f505b273907334ae2b9cdbb9a0213c1a # v2.4.0
         with:
           version: v5.8.0
 
@@ -121,12 +121,12 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # The runner's own Compose still wants the env files that live on the
       # server, even with --no-env-resolution
       - name: Set up Docker Compose
-        uses: docker/setup-compose-action@v2.4.0
+        uses: docker/setup-compose-action@54042514f505b273907334ae2b9cdbb9a0213c1a # v2.4.0
         with:
           version: v5.8.0
 
@@ -141,7 +141,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # The same build as deploy-cronjobs-docker.yaml: the repository root is
       # the context
@@ -172,7 +172,7 @@ jobs:
         working-directory: infra/terraform
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # The version terraform-plan-and-apply.yaml uses
       - name: Set up Terraform
@@ -199,7 +199,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # actionlint, with shellcheck for the run scripts; what it leaves out
       # is in .github/actionlint.yaml
@@ -218,12 +218,12 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # The runner's own Compose still wants the env files that live on the
       # server, even with --no-env-resolution
       - name: Set up Docker Compose
-        uses: docker/setup-compose-action@v2.4.0
+        uses: docker/setup-compose-action@54042514f505b273907334ae2b9cdbb9a0213c1a # v2.4.0
         with:
           version: v5.8.0
 

@@ -13,10 +13,11 @@ name: Dependabot auto-merge
 # gets only those. dev's protection (Terraform, infra/terraform/modules/github)
 # asks for ci-ok and one approval, not a Code Owners review.
 #
-# The App's private key comes from Bitwarden Secrets Manager, as in
-# homelab-iac. A run that Dependabot starts sees only the Dependabot
-# secrets, so BWS_ACCESS_TOKEN is there too, next to the Actions secret of
-# the same name. Without it this only reports its decision.
+# The App's private key is the Dependabot secret GH_APP_PRIVATE_KEY. This
+# runs on Dependabot's pull requests before anyone has reviewed them, also
+# ones that update the actions used here, so it gets that one key and no
+# Bitwarden token, which would open every secret of both projects. Without
+# the secret this only reports its decision.
 
 on:
   pull_request:
@@ -32,11 +33,8 @@ permissions:
   pull-requests: read
 
 env:
-  # The App's client ID, and the Bitwarden region and secret id: none of
-  # them is secret, the key stays in Bitwarden
+  # The App's client ID, which is not secret
   APP_CLIENT_ID: "Iv23linr8ABNCMheQaUx"
-  BWS_CLOUD_REGION: "us"
-  BWS_ID_GH_APP_PRIVATE_KEY: "5f412219-5904-4096-bd34-b50f01491403"
 
 concurrency:
   group: dependabot-auto-merge-${{ github.event.pull_request.number }}
@@ -49,7 +47,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     env:
-      HAS_APP: ${{ secrets.BWS_ACCESS_TOKEN != '' }}
+      HAS_APP: ${{ secrets.GH_APP_PRIVATE_KEY != '' }}
     steps:
       # Also checks that the commits are Dependabot's own
       - name: Read Dependabot's metadata
@@ -61,7 +59,7 @@ jobs:
       # The decision script as dev has it, not as the pull request does;
       # nothing of the pull request runs here
       - name: Checkout the decision script
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           sparse-checkout: .github/scripts
@@ -76,26 +74,9 @@ jobs:
           UPDATE_TYPE: ${{ steps.metadata.outputs.update-type }}
         run: python3 -I .github/scripts/dependabot_automerge.py | tee -a "$GITHUB_STEP_SUMMARY"
 
-      - name: No Bitwarden token
+      - name: No App key
         if: env.HAS_APP != 'true'
-        run: echo "::notice::The Dependabot secret BWS_ACCESS_TOKEN is not set, so this pull request waits for a person"
-
-      - name: Check the Bitwarden secret id is filled in
-        if: env.HAS_APP == 'true'
-        run: |
-          if env | grep -E '^BWS_ID_[A-Z0-9_]+=0{8}-'; then
-            echo "::error::Fill in the Bitwarden secret id at the top of .github/workflows/dependabot-auto-merge.yaml"
-            exit 1
-          fi
-
-      - name: Get the App's key from Bitwarden
-        if: env.HAS_APP == 'true'
-        uses: bitwarden/sm-action@1238aae8fc64b212641190a9227c8a734ab1a793 # v3.0.1
-        with:
-          access_token: ${{ secrets.BWS_ACCESS_TOKEN }}
-          cloud_region: ${{ env.BWS_CLOUD_REGION }}
-          secrets: |
-            ${{ env.BWS_ID_GH_APP_PRIVATE_KEY }} > APP_PRIVATE_KEY
+        run: echo "::notice::The Dependabot secret GH_APP_PRIVATE_KEY is not set, so this pull request waits for a person"
 
       - name: Get the App's token
         id: app-token
@@ -103,7 +84,7 @@ jobs:
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ env.APP_CLIENT_ID }}
-          private-key: ${{ env.APP_PRIVATE_KEY }}
+          private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
           permission-contents: write
           permission-pull-requests: write
           permission-workflows: write
