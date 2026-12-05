@@ -4,6 +4,11 @@ const deploymentVersion = process.env.DEPLOYMENT_VERSION?.replace(/[^A-Za-z0-9_-
 
 module.exports = {
   output: "standalone",
+  // Inlined at build time for the footer; empty in local builds
+  env: {
+    APP_VERSION: process.env.DEPLOYMENT_VERSION || "",
+    APP_COMMIT: (process.env.GIT_SHA || "").slice(0, 7),
+  },
   deploymentId: deploymentVersion || undefined,
   allowedDevOrigins: ["10.10.0.*"],
   // Pin the project root to nextjs/ so a lockfile in a parent directory

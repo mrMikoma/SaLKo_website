@@ -121,3 +121,4 @@ jobs:
             NEXT_PUBLIC_UMAMI_WEBSITE_ID=${{ secrets.NEXT_PUBLIC_UMAMI_WEBSITE_ID }}
             ALLOW_INDEXING=true
             DEPLOYMENT_VERSION=${{ steps.image-version.outputs.new_version }}
+            GIT_SHA=${{ github.sha }}
