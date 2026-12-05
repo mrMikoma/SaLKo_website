@@ -1,5 +1,7 @@
 # Plan: off-site backups and handover
 
+> **Changed 2026-12-05:** the copies go to the R2 bucket `salko-backups`, not to a Google shared drive (`infra/terraform/backups.tf`, `infra/ansible/roles/backup/README.md`, `BACKUP_GITHUB.md`). Where this plan speaks of the drive or its service accounts, read the bucket and its key.
+
 **Status:** decided (2026-10-31). Phases 1 and 2, the backup role and the weekly copy of GitHub, are built and switched off until phase 0 is done. How to switch them on: `infra/ansible/roles/backup/README.md` and `BACKUP_GITHUB.md`.
 
 The goal is that three things can happen without losing the club's data or its website:

@@ -12,7 +12,7 @@
 #   5. keeps the newest KEEP_LOCAL copies in WORK_DIR.
 #
 # Nothing on the remote is deleted or replaced: a file that exists there is
-# left as it is. The server's Drive account can't delete there anyway.
+# left as it is. The bucket's lock keeps the server's key from doing either.
 #
 # Settings come from /etc/salko-backup/backup.conf, or SALKO_BACKUP_CONF.
 set -Eeuo pipefail
@@ -36,11 +36,9 @@ fail() { log "ERROR: $*" >&2; exit 1; }
 trap 'log "ERROR: failed at line $LINENO" >&2' ERR
 
 # --ignore-existing, because --immutable doesn't stop copyto from replacing a
-# file (rclone 1.75.2). Each file's first version is kept forever in Drive's
-# version history, even if someone uploads a new version over it later.
+# file (rclone 1.75.2). The bucket's lock refuses a replacement too.
 upload() { # <local file> <remote path>
-  rclone copyto --ignore-existing --drive-keep-revision-forever --retries 5 \
-    --low-level-retries 10 --stats 0 --drive-stop-on-upload-limit "$1" "$2"
+  rclone copyto --ignore-existing --retries 5 --low-level-retries 10 --stats 0 "$1" "$2"
 }
 
 size() { du -h "$1" | cut -f1; }

@@ -5,21 +5,21 @@
       - backup_settings_given | length in [0, 3]
       - ansible_facts['architecture'] == 'x86_64'
     fail_msg: >-
-      Set all of BACKUP_DRIVE_ID, BACKUP_AGE_RECIPIENTS and BACKUP_DRIVE_SA_JSON, or none
+      Set all of BACKUP_AGE_RECIPIENTS, BACKUP_R2_ACCESS_KEY and BACKUP_R2_SECRET_KEY, or none
       (set now: {{ backup_settings_given | join(', ') | default('none', true) }}).
       The rclone package below is for x86_64.
     quiet: true
 
-- name: Check the backup keys and the drive ID
+- name: Check the backup keys
   ansible.builtin.assert:
     that:
       - backup_age_recipient_lines | length > 0
       - backup_age_recipient_lines | reject('match', '^age1[02-9ac-hj-np-z]{58}$') | list | length == 0
-      - backup_drive_id is match('^[A-Za-z0-9_-]+$')
-      - (backup_drive_sa_json | from_json).type | default('') == 'service_account'
+      - backup_r2_access_key is match('^[0-9a-f]{32}$')
+      - backup_r2_secret_key is match('^[0-9a-f]{64}$')
     fail_msg: >-
       BACKUP_AGE_RECIPIENTS must hold age public keys (age1...), one per line;
-      BACKUP_DRIVE_ID the shared drive's ID; BACKUP_DRIVE_SA_JSON a service account's JSON key.
+      BACKUP_R2_ACCESS_KEY and BACKUP_R2_SECRET_KEY an R2 key's two halves.
     quiet: true
   when: backup_settings_complete | bool
   # A failed check would otherwise print the key in the public Actions log
@@ -103,21 +103,13 @@
     owner: root
     group: root
   when: backup_configured | bool
-
-- name: Write the Drive service account key
-  ansible.builtin.copy:
-    content: "{{ backup_drive_sa_json }}"
-    dest: /etc/salko-backup/drive-sa.json
-    mode: "0600"
-    owner: root
-    group: root
-  when: backup_configured | bool
+  # The file holds the R2 key
   no_log: true
   diff: false
 
-- name: Remove the Drive service account key when backups are off
+- name: Remove the R2 key when backups are off
   ansible.builtin.file:
-    path: /etc/salko-backup/drive-sa.json
+    path: /etc/salko-backup/rclone.conf
     state: absent
   when: not (backup_configured | bool)
 

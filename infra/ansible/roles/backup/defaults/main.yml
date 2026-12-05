@@ -8,12 +8,12 @@ backup_randomized_delay: 10m
 
 # From the Ansible Provision workflow. Until all three are set, the role installs the
 # tools and the script but keeps the timer off. Setting only some of them is an error.
-# The shared drive's ID, the last part of its address in Drive (variable BACKUP_DRIVE_ID).
-backup_drive_id: "{{ lookup('env', 'BACKUP_DRIVE_ID') }}"
 # The age public keys (age1...), one per line (variable BACKUP_AGE_RECIPIENTS).
 backup_age_recipients: "{{ lookup('env', 'BACKUP_AGE_RECIPIENTS') }}"
-# The server service account's JSON key, as downloaded (secret BACKUP_DRIVE_SA_JSON).
-backup_drive_sa_json: "{{ lookup('env', 'BACKUP_DRIVE_SA_JSON') }}"
+# The R2 key limited to the bucket salko-backups (Bitwarden: BACKUP_R2_ACCESS_KEY, BACKUP_R2_SECRET_KEY).
+backup_r2_access_key: "{{ lookup('env', 'BACKUP_R2_ACCESS_KEY') }}"
+backup_r2_secret_key: "{{ lookup('env', 'BACKUP_R2_SECRET_KEY') }}"
+backup_r2_endpoint: https://b60de3b655609a784e6dff508195806d.r2.cloudflarestorage.com
 # The host with the production database (the workflow passes SERVER_IP_SALKO0). Only
 # that host gets the timer and the key; on any other host the role keeps the timer off.
 backup_host: "{{ lookup('env', 'BACKUP_HOST') | trim }}"
@@ -22,8 +22,9 @@ backup_postgres_container: salko-postgres-prod
 backup_databases:
   - salko
   - umami
-# An rclone remote ("drive:" is the shared drive in rclone.conf) or a local directory ending in /.
-backup_remote: "drive:"
+# An rclone remote and path ("r2:" is in rclone.conf; the bucket is made by Terraform) or a
+# local directory ending in /.
+backup_remote: "r2:salko-backups/"
 backup_work_dir: /var/backups/salko
 backup_keep_local: 2
 

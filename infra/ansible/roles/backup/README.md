@@ -1,6 +1,6 @@
 # roles/backup
 
-A nightly off-site copy of production, kept in the club's shared drive in Google Workspace. Why and what: [`nextjs/docs/BACKUP_PLAN.md`](../../../../nextjs/docs/BACKUP_PLAN.md).
+A nightly off-site copy of production, kept in the R2 bucket `salko-backups` in the club's Cloudflare account. Why and what: [`nextjs/docs/BACKUP_PLAN.md`](../../../../nextjs/docs/BACKUP_PLAN.md).
 
 ## What it does
 
@@ -12,7 +12,7 @@ Every night at 02:15 Europe/Helsinki, `salko-backup.timer` runs `/usr/local/sbin
 4. uploads it with rclone, and also every earlier copy whose upload failed and every new pre-migration dump (encrypted the same way);
 5. keeps the newest two copies in `/var/backups/salko`.
 
-The shared drive then has:
+The bucket then has:
 
 ```
 palvelin/<year>/salko-prod-<UTC time>.tar.age          one per night
@@ -30,24 +30,18 @@ Until all three settings in step 4 exist, the role installs the tools and the sc
 
 Only the host with the production database gets the timer and the key. The workflow names it with `BACKUP_HOST`, which is `SERVER_IP_SALKO0`. On any other host Ansible manages, the role keeps the timer off.
 
-1. **Two age keys,** made on your own machine:
+1. **Two age keys,** made with the `age` of Ubuntu 24.04 (newer versions may make post-quantum keys the server can't use):
    ```
    age-keygen -o salko-backup-maintainer.key
    age-keygen -o salko-backup-club.key
    ```
-   Each prints its public key (`age1…`). Never put the private key files in the repo or the shared drive.
-2. **The shared drive.** Allow members from outside the organisation in its settings, because the service account's address is outside the club's domain. Its ID is the last part of its address: `https://drive.google.com/drive/folders/<ID>`.
-3. **A service account for the server,** in one of the club's Google Cloud projects:
-   - enable the Google Drive API in that project;
-   - make a JSON key. The organisation policy that blocks key creation may need the same project-level override as the flight log's service account (`FLIGHT_LOG_SETUP.md`);
-   - add the service account's address to the shared drive as **Contributor**. It needs no Cloud roles.
-4. **GitHub,** under Settings → Secrets and variables → Actions:
-   - variable `BACKUP_DRIVE_ID`: the shared drive's ID;
-   - variable `BACKUP_AGE_RECIPIENTS`: both public keys, one per line. Lines starting with `#` are comments;
-   - secret `BACKUP_DRIVE_SA_JSON`: the JSON key file's contents, as they are.
+   Each prints its public key (`age1…`). Never put the private key files in the repo or the bucket.
+2. **The bucket** `salko-backups` is made by Terraform (`infra/terraform/backups.tf`): nothing in it can be deleted or replaced for 90 days, and copies are removed after a year.
+3. **An R2 API token** with Object Read & Write on that bucket only. Its two halves go to Bitwarden (salko-prod) as `BACKUP_R2_ACCESS_KEY` and `BACKUP_R2_SECRET_KEY`; the workflows name them by id.
+4. **GitHub:** the variable `BACKUP_AGE_RECIPIENTS`, both public keys, one per line. Lines starting with `#` are comments.
 5. **Ansible Provision** from `main`. Any merge to `main` that touches `infra/ansible/` also starts it. The timer is on after that, and the first copy is made the same night.
 
-The weekly copy of GitHub and the Terraform state uses the same drive and keys, with a service account of its own: `nextjs/docs/BACKUP_GITHUB.md`.
+The weekly copy of GitHub and the Terraform state goes to the same bucket, encrypted to the same keys: `nextjs/docs/BACKUP_GITHUB.md`.
 
 ## Checking it
 
@@ -62,7 +56,7 @@ sudo systemctl start salko-backup.service   # one copy now
 
 ## Restoring a copy by hand
 
-Download a `.tar.age` (and its `.sha256`) from the shared drive. Then, on any machine with age and Docker:
+Download a `.tar.age` (and its `.sha256`) from the bucket (Cloudflare dashboard → R2 → `salko-backups`). Then, on any machine with age and Docker:
 
 ```
 sha256sum -c salko-prod-<time>.tar.age.sha256
