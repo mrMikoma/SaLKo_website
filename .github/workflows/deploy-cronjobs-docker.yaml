@@ -290,10 +290,21 @@ jobs:
           echo "IMAGE_NAME=${IMAGE_NAME}" >> $GITHUB_ENV
           echo "SERVER_IP=${{ vars.SERVER_IP_SALKO0 }}" >> $GITHUB_ENV
 
+      # The ids are not secret; the values stay in Bitwarden. APP_DB_PASSWORD is
+      # salko-prod's on main and salko-dev's elsewhere.
+      - name: Get the secrets from Bitwarden
+        uses: bitwarden/sm-action@1238aae8fc64b212641190a9227c8a734ab1a793 # v3.0.1
+        with:
+          access_token: ${{ secrets.BWS_ACCESS_TOKEN }}
+          cloud_region: us
+          secrets: |
+            584f1432-e674-465a-ac7a-b50f0148474d > VPS_PRIVATE_KEY
+            ${{ github.ref == 'refs/heads/main' && '3fca15e5-7c7b-47f7-891f-b50f01591d58' || '4c0eaeeb-ae76-4d30-8997-b50f015908e6' }} > APP_DB_PASSWORD
+
       - name: Setup SSH
         run: |
           mkdir -p ~/.ssh
-          echo "${{ secrets.VPS_PRIVATE_KEY }}" | tr -d '\r' > ~/.ssh/id_ed25519
+          printf '%s\n' "$VPS_PRIVATE_KEY" | tr -d '\r' > ~/.ssh/id_ed25519
           ssh-keyscan -H ${{ vars.SERVER_IP_SALKO0 }} >> ~/.ssh/known_hosts
           chmod 600 ~/.ssh/id_ed25519
 
@@ -319,7 +330,12 @@ jobs:
           # Create .env file and deploy with Ofelia
           BRANCH_SUFFIX="${{ env.BRANCH_SUFFIX }}"
           ENVIRONMENT="${{ env.ENVIRONMENT }}"
-          ssh -i ~/.ssh/id_ed25519 salko@${{ vars.SERVER_IP_SALKO0 }} << EOF
+          # The password goes on stdin, quoted by printf %q, not into the script's
+          # text. { } makes bash read it all before running any of it.
+          {
+            printf 'export APP_DB_PASSWORD=%q\n' "$APP_DB_PASSWORD"
+            echo '{'
+            cat << EOF
             set -e
             cd /home/salko/cronjobs
 
@@ -334,7 +350,7 @@ jobs:
             echo "PGPORT=${{ env.PGPORT }}" >> .env.${BRANCH_SUFFIX}
             echo "POSTGRES_DB=${{ env.POSTGRES_DB }}" >> .env.${BRANCH_SUFFIX}
             echo "APP_DB_USER=${{ env.APP_DB_USER }}" >> .env.${BRANCH_SUFFIX}
-            echo "APP_DB_PASSWORD=${{ secrets.APP_DB_PASSWORD }}" >> .env.${BRANCH_SUFFIX}
+            echo "APP_DB_PASSWORD=\$APP_DB_PASSWORD" >> .env.${BRANCH_SUFFIX}
 
             # Secure the .env file permissions (readable only by owner)
             chmod 600 .env.${BRANCH_SUFFIX}
@@ -354,6 +370,8 @@ jobs:
             echo "Jobs are scheduled via Docker labels in ${COMPOSE_FILE}"
             docker ps | grep "salko.*${BRANCH_SUFFIX}"
           EOF
+            echo '} </dev/null'
+          } | ssh -i ~/.ssh/id_ed25519 salko@${{ vars.SERVER_IP_SALKO0 }} bash -s
 
   delete-runner:
     name: Delete Hetzner Cloud runner
