@@ -6,6 +6,7 @@ resource "hcloud_firewall" "default" {
     description     = "Allow all TCP from private network"
     destination_ips = []
     direction       = "in"
+    port            = "any"
     protocol        = "tcp"
     source_ips = [
       var.network_cidr,
@@ -16,6 +17,7 @@ resource "hcloud_firewall" "default" {
     description     = "Allow all UDP from private network"
     destination_ips = []
     direction       = "in"
+    port            = "any"
     protocol        = "udp"
     source_ips = [
       var.network_cidr,
