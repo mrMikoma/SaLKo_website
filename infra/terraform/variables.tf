@@ -119,3 +119,9 @@ variable "github_main_username" {
   type        = string
   default     = "mrMikoma"
 }
+
+variable "cloudflare_account_id" {
+  description = "Cloudflare account that holds the R2 buckets (not secret: it is in the state backend's address)"
+  type        = string
+  default     = "b60de3b655609a784e6dff508195806d"
+}

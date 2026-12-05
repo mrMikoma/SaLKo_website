@@ -5,23 +5,21 @@
 # switch it on and restore from it: nextjs/docs/BACKUP_GITHUB.md.
 #
 # Settings, from the environment:
-#   REMOTE        where to: an rclone remote ("drive:") or a local directory ending in /
+#   REMOTE        where to: an rclone remote and path ("r2:salko-backups/") or a local directory ending in /
 #   RECIPIENTS    the age public keys (age1...), one per line; lines starting with # are comments
 #   REPO_URL      the repository to bundle
-#   STATE_SOURCE  the Terraform state, as an rclone path (r2:<bucket>/<key>) or a local file
+#   STATE_SOURCE  the Terraform state, as an rclone path (state:<bucket>/<key>) or a local file
 #   VARS_JSON     the Actions variables as a JSON object (toJSON(vars))
 #   GUIDE_ROOT    the checkout the recovery guide is read from (default: the current directory)
 #
-# The dated files are never replaced, and the Drive account can't delete
-# anything. The recovery guide in "LUE MINUT" is updated to the current version
-# every week.
+# The files are dated and never replaced; the bucket's lock sees to that.
 set -Eeuo pipefail
 umask 077
 
 : "${REMOTE:?}" "${RECIPIENTS:?}" "${REPO_URL:?}" "${STATE_SOURCE:?}" "${VARS_JSON:?}"
 GUIDE_ROOT=${GUIDE_ROOT:-.}
 
-# The recovery guide: <file in the repository> <its name in LUE MINUT>.
+# The recovery guide: <file in the repository> <its name in the dated ohjeet folder>.
 guide=(
   "nextjs/docs/BACKUP_PLAN.md BACKUP_PLAN.md"
   "infra/ansible/roles/backup/README.md BACKUP_SERVER.md"
@@ -34,9 +32,9 @@ trap 'log "ERROR: failed at line $LINENO" >&2' ERR
 
 rclone_() { rclone --retries 5 --low-level-retries 10 --stats 0 "$@"; }
 # As in roles/backup: --ignore-existing, because --immutable doesn't stop copyto
-# from replacing a file. Each file's first version is kept forever in Drive.
+# from replacing a file.
 upload() { # <local file> <remote path>
-  rclone_ copyto --ignore-existing --drive-keep-revision-forever --drive-stop-on-upload-limit "$1" "$2"
+  rclone_ copyto --ignore-existing "$1" "$2"
 }
 size() { du -h "$1" | cut -f1; }
 
@@ -94,12 +92,12 @@ upload "$tmp/$vars" "${REMOTE}github/$year/$vars"
 upload "$tmp/$state" "${REMOTE}terraform/$year/$state"
 log "uploaded $bundle, $vars and $state"
 
-# 4. The recovery guide, readable in Drive even when GitHub is gone. Unchanged
-# files are skipped; changed ones are updated in place.
+# 4. The recovery guide, readable even when GitHub is gone. The bucket's lock
+# allows no updates in place, so each week has its own dated copy.
 for entry in "${guide[@]}"; do
   read -r src name <<< "$entry"
-  rclone_ copyto "$GUIDE_ROOT/$src" "${REMOTE}LUE MINUT/$name"
+  upload "$GUIDE_ROOT/$src" "${REMOTE}ohjeet/$year/$stamp/$name"
 done
-log "updated LUE MINUT: ${#guide[@]} files"
+log "uploaded the guide: ${#guide[@]} files"
 
 log "weekly copy $stamp done"
