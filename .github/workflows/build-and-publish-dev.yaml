@@ -117,6 +117,7 @@ jobs:
           # Next's deployment ID (nextjs/Dockerfile)
           build-args: |
             DEPLOYMENT_VERSION=${{ steps.image-version.outputs.new_version }}
+            GIT_SHA=${{ github.sha }}
 
   trigger-deploy-workflow-development:
     if: (github.event_name == 'pull_request' && github.head_ref == 'dev' && github.base_ref == 'main') || (github.event_name == 'push' && github.ref == 'refs/heads/dev') || github.event_name == 'workflow_dispatch'
