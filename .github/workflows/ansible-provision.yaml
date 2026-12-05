@@ -171,6 +171,8 @@ jobs:
             584f1432-e674-465a-ac7a-b50f0148474d > VPS_PRIVATE_KEY
             281d0cdf-6959-4ed2-b128-b50f01485aeb > VPS_PUBLIC_KEY
             5f4cf428-dec7-4c0b-a475-b51000ab2a1d > SALKO_USER_PW_512
+            c4f965ca-5485-4ce2-a5d4-b51700adca8f > BACKUP_R2_ACCESS_KEY
+            d7b2f9f3-24f7-4369-bfbc-b51700adcb93 > BACKUP_R2_SECRET_KEY
 
       - name: Setup SSH
         run: |
@@ -228,9 +230,7 @@ jobs:
           # Off-site backups (roles/backup), on the host with the production database.
           # Until all three settings are set, the backup timer stays off.
           BACKUP_HOST: ${{ vars.SERVER_IP_SALKO0 }}
-          BACKUP_DRIVE_ID: ${{ vars.BACKUP_DRIVE_ID }}
           BACKUP_AGE_RECIPIENTS: ${{ vars.BACKUP_AGE_RECIPIENTS }}
-          BACKUP_DRIVE_SA_JSON: ${{ secrets.BACKUP_DRIVE_SA_JSON }}
           ANSIBLE_HOST_KEY_CHECKING: False
           ANSIBLE_FORCE_COLOR: True
           CHECK_MODE: ${{ inputs.check_mode }}

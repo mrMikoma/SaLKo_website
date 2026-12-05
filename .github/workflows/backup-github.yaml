@@ -1,8 +1,8 @@
 name: Backup GitHub
 
 # The weekly copy of what lives outside the server (the repository, the
-# Terraform state, the Actions variables and the recovery guide) to the club's
-# shared drive. Off until the secret BACKUP_DRIVE_CI_SA_JSON is set.
+# Terraform state, the Actions variables and the recovery guide) to the R2
+# bucket salko-backups. Off until the variable BACKUP_AGE_RECIPIENTS is set.
 # nextjs/docs/BACKUP_GITHUB.md has what it copies, how to switch it on and how
 # to restore from it.
 
@@ -21,14 +21,14 @@ concurrency:
 
 jobs:
   backup:
-    name: Copy to the shared drive
+    name: Copy to the backup bucket
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     # For its BWS_ACCESS_TOKEN; no approval needed
     environment: development
 
     steps:
-      # R2's keys; the Drive key is not set up yet and stays a GitHub secret
+      # The state's key, and the key limited to the backup bucket
       - name: Get the secrets from Bitwarden
         uses: bitwarden/sm-action@1238aae8fc64b212641190a9227c8a734ab1a793 # v3.0.1
         with:
@@ -37,36 +37,18 @@ jobs:
           secrets: |
             ded228af-6d75-4e2d-b137-b51000adfc18 > R2_KEY
             43ad5455-d8c1-4288-b965-b51000ae099e > R2_SECRET
+            c4f965ca-5485-4ce2-a5d4-b51700adca8f > BACKUP_R2_ACCESS_KEY
+            d7b2f9f3-24f7-4369-bfbc-b51700adcb93 > BACKUP_R2_SECRET_KEY
 
       - name: Check the settings
         id: settings
         env:
-          SA_JSON: ${{ secrets.BACKUP_DRIVE_CI_SA_JSON }}
-          DRIVE_ID: ${{ vars.BACKUP_DRIVE_ID }}
           RECIPIENTS: ${{ vars.BACKUP_AGE_RECIPIENTS }}
         run: |
-          if [ -z "$SA_JSON" ]; then
-            echo "::notice title=Weekly copy off::The secret BACKUP_DRIVE_CI_SA_JSON is not set, so nothing was copied (nextjs/docs/BACKUP_GITHUB.md)."
+          if [ -z "$RECIPIENTS" ]; then
+            echo "::notice title=Weekly copy off::The variable BACKUP_AGE_RECIPIENTS is not set, so nothing was copied (nextjs/docs/BACKUP_GITHUB.md)."
             echo "enabled=false" >> "$GITHUB_OUTPUT"
             exit 0
-          fi
-          missing=()
-          [ -n "$DRIVE_ID" ] || missing+=("variable BACKUP_DRIVE_ID")
-          [ -n "$RECIPIENTS" ] || missing+=("variable BACKUP_AGE_RECIPIENTS")
-          [ -n "$R2_KEY" ] || missing+=("secret CF_BUCKET_ACCESS_KEY")
-          [ -n "$R2_SECRET" ] || missing+=("secret CF_BUCKET_SECRET_KEY")
-          if [ "${#missing[@]}" -gt 0 ]; then
-            list=$(printf '%s, ' "${missing[@]}")
-            echo "::error::BACKUP_DRIVE_CI_SA_JSON is set, but these are missing: ${list%, }"
-            exit 1
-          fi
-          if ! jq -e '.type == "service_account"' <<< "$SA_JSON" > /dev/null 2>&1; then
-            echo "::error::BACKUP_DRIVE_CI_SA_JSON is not a service account's JSON key"
-            exit 1
-          fi
-          if ! [[ $DRIVE_ID =~ ^[A-Za-z0-9_-]+$ ]]; then
-            echo "::error::BACKUP_DRIVE_ID is not a shared drive ID (the last part of its address in Drive)"
-            exit 1
           fi
           echo "enabled=true" >> "$GITHUB_OUTPUT"
 
@@ -91,25 +73,29 @@ jobs:
           age --version
           rclone version | head -n 1
 
-      - name: Copy to the shared drive
+      - name: Copy to the backup bucket
         if: steps.settings.outputs.enabled == 'true'
         env:
-          REMOTE: "drive:"
+          REMOTE: "r2:salko-backups/"
           RECIPIENTS: ${{ vars.BACKUP_AGE_RECIPIENTS }}
           REPO_URL: ${{ github.server_url }}/${{ github.repository }}.git
           # The state Terraform's backend keeps (infra/terraform/providers.tf).
-          STATE_SOURCE: r2:salko-website/terraform.tfstate
+          STATE_SOURCE: state:salko-website/terraform.tfstate
           VARS_JSON: ${{ toJSON(vars) }}
           # rclone's two remotes come from the environment; there is no config file.
           RCLONE_CONFIG: /dev/null
-          RCLONE_CONFIG_DRIVE_TYPE: drive
-          RCLONE_CONFIG_DRIVE_SCOPE: drive
-          RCLONE_CONFIG_DRIVE_TEAM_DRIVE: ${{ vars.BACKUP_DRIVE_ID }}
-          RCLONE_CONFIG_DRIVE_SERVICE_ACCOUNT_CREDENTIALS: ${{ secrets.BACKUP_DRIVE_CI_SA_JSON }}
           RCLONE_CONFIG_R2_TYPE: s3
           RCLONE_CONFIG_R2_PROVIDER: Cloudflare
           RCLONE_CONFIG_R2_REGION: auto
           RCLONE_CONFIG_R2_ENDPOINT: https://b60de3b655609a784e6dff508195806d.r2.cloudflarestorage.com
-          RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ env.R2_KEY }}
-          RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ env.R2_SECRET }}
+          RCLONE_CONFIG_R2_NO_CHECK_BUCKET: "true"
+          RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ env.BACKUP_R2_ACCESS_KEY }}
+          RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ env.BACKUP_R2_SECRET_KEY }}
+          RCLONE_CONFIG_STATE_TYPE: s3
+          RCLONE_CONFIG_STATE_PROVIDER: Cloudflare
+          RCLONE_CONFIG_STATE_REGION: auto
+          RCLONE_CONFIG_STATE_ENDPOINT: https://b60de3b655609a784e6dff508195806d.r2.cloudflarestorage.com
+          RCLONE_CONFIG_STATE_NO_CHECK_BUCKET: "true"
+          RCLONE_CONFIG_STATE_ACCESS_KEY_ID: ${{ env.R2_KEY }}
+          RCLONE_CONFIG_STATE_SECRET_ACCESS_KEY: ${{ env.R2_SECRET }}
         run: .github/scripts/backup-github.sh

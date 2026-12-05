@@ -1,6 +1,6 @@
 # The weekly copy of GitHub
 
-A weekly copy of what lives outside the server: the repository, the Terraform state and the Actions variables. It goes to the club's shared drive, the same one the nightly server copy uses. Why: items 6–8 in [`BACKUP_PLAN.md`](BACKUP_PLAN.md). The nightly copy of the server: [`infra/ansible/roles/backup/README.md`](../../infra/ansible/roles/backup/README.md).
+A weekly copy of what lives outside the server: the repository, the Terraform state and the Actions variables. It goes to the R2 bucket `salko-backups`, the same one the nightly server copy uses. Why: items 6–8 in [`BACKUP_PLAN.md`](BACKUP_PLAN.md). The nightly copy of the server: [`infra/ansible/roles/backup/README.md`](../../infra/ansible/roles/backup/README.md).
 
 ## What it does
 
@@ -9,20 +9,22 @@ A weekly copy of what lives outside the server: the repository, the Terraform st
 1. bundles the repository, every branch and tag, into one `git bundle`;
 2. downloads the Terraform state from R2 (`salko-website/terraform.tfstate`) and encrypts it with age to the keys in `BACKUP_AGE_RECIPIENTS`, because it holds the generated database passwords;
 3. saves the Actions variables as JSON. They aren't secret, so they stay readable without a key;
-4. uploads the three, and updates the recovery guide in `LUE MINUT`.
+4. uploads the three, and uploads a dated copy of the recovery guide.
 
-The shared drive then has:
+The bucket then has:
 
 ```
 github/<year>/salko-website-<UTC time>.bundle
 github/<year>/actions-variables-<UTC time>.json
 terraform/<year>/terraform-<UTC time>.tfstate.age
-LUE MINUT/BACKUP_PLAN.md      nextjs/docs/BACKUP_PLAN.md
-LUE MINUT/BACKUP_SERVER.md    infra/ansible/roles/backup/README.md
-LUE MINUT/BACKUP_GITHUB.md    this file
+ohjeet/<year>/<UTC time>/BACKUP_PLAN.md      nextjs/docs/BACKUP_PLAN.md
+ohjeet/<year>/<UTC time>/BACKUP_SERVER.md    infra/ansible/roles/backup/README.md
+ohjeet/<year>/<UTC time>/BACKUP_GITHUB.md    this file
 ```
 
-**The dated files are never replaced:** the script skips a name that exists, and each file's first version is marked to be kept forever in its version history. The CI's service account is a Contributor, which can't move or delete files. The files in `LUE MINUT` are updated every week to the versions on `main`, so they can be read in Drive even without GitHub. The guide's file list is at the top of the script.
+**Nothing is replaced:** every file is dated, and the bucket's lock keeps it from being deleted or overwritten for 90 days. After a year it is removed.
+
+**One account.** The bucket, the Terraform state and the DNS are in the same Cloudflare account. Keep two-factor login on it with recovery codes offline, and now and then download a copy to a disk outside Cloudflare.
 
 **Not copied:**
 - issues, pull requests and their discussions, and releases;
@@ -35,25 +37,15 @@ LUE MINUT/BACKUP_GITHUB.md    this file
 
 ## Switching it on
 
-It needs the shared drive, and the variables `BACKUP_DRIVE_ID` and `BACKUP_AGE_RECIPIENTS`. Both are made when the server's copy is switched on (steps 1–2 and 4 of "Switching it on" in `infra/ansible/roles/backup/README.md`). Then:
-
-1. **A second service account, for GitHub Actions,** in the same Google Cloud project as the server's, where the Drive API is already on:
-   - make a JSON key;
-   - add the service account's address to the shared drive as **Contributor**. It needs no Cloud roles.
-2. **The secret `BACKUP_DRIVE_CI_SA_JSON`** under Settings → Secrets and variables → Actions: the JSON key file's contents, as they are.
-3. **Run it once:** Actions → **Backup GitHub** → Run workflow, on `main`. GitHub only offers a workflow there once it is on `main`.
-
-It also reads the R2 secrets Terraform uses, `CF_BUCKET_ACCESS_KEY` and `CF_BUCKET_SECRET_KEY`.
-
-Until `BACKUP_DRIVE_CI_SA_JSON` is set, each run only notes that the copy is off. Once it is set, a missing variable or R2 secret fails the run.
+The variable `BACKUP_AGE_RECIPIENTS` switches it on. The bucket and its key are described in "Switching it on" in `infra/ansible/roles/backup/README.md`; the state is read with the key Terraform uses. Run it once with Actions → **Backup GitHub** → Run workflow.
 
 ## Checking it
 
-The log of the step "Copy to the shared drive" lists how many branches and tags went into the bundle, the state's serial number and the names of the variables. In Drive, the newest dated files should be from the last Monday.
+The log of the step "Copy to the backup bucket" lists how many branches and tags went into the bundle, the state's serial number and the names of the variables. In the bucket, the newest dated files should be from the last Monday.
 
 ## Restoring
 
-Download the files from the shared drive. You need git, age and jq; Terraform and the GitHub CLI for the last steps.
+Download the files from the bucket. You need git, age and jq; Terraform and the GitHub CLI for the last steps.
 
 **The repository,** into a new and empty repository:
 
