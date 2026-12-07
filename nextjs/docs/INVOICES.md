@@ -4,6 +4,8 @@ The website issues and sends the club's bills (laskut) by email: flight bills fr
 
 ## The life of an invoice
 
+**Other charges in a billing period** (hangar rent, rentals, fees…) are added under "Muut veloitukset" on the open period's page, to members or a typed-in name (`billing_charges`). They are in the payer's total, are stored with the period when it closes, and go on the same invoice as the flights, titled "Lasku <period>". A charge doesn't repeat by itself in the next period. A non-member's draft has no email address until one is typed in.
+
 1. **Draft (Luonnos).** Drafts are made in one of two ways:
    - **Flight bills:** "Luo laskuluonnokset" on a closed period (`/admin/laskutus/[id]`) makes one draft per payer with something to pay. It leaves out payers already marked paid, and payers who have an invoice. The lines are the period's lines as billed (`flightInvoiceLines`): flights, minimum billing, free-hour credits and corrections.
    - **Other charges:** `/admin/laskut/uusi` makes one draft per chosen member with the same lines. The lines come from the price list (`/admin/hinnasto`, `invoicePresets`) or are typed in. Someone outside the member list, such as a hangar tenant, can be typed in as a recipient.

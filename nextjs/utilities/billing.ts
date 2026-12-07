@@ -17,7 +17,7 @@ import { nameKey } from "@/utilities/flightSheetParser";
  */
 
 export type PayerType = "pic" | "student" | "none";
-export type LineKind = "flight" | "minimum" | "credit" | "adjustment" | "unbilled";
+export type LineKind = "flight" | "minimum" | "credit" | "adjustment" | "unbilled" | "charge";
 
 export interface BillingPurpose {
   code: string;
@@ -125,7 +125,19 @@ export interface ChangedFlight {
   billed: BilledLine[]; // its flight and adjustment lines in closed periods
 }
 
+// Another charge added to the period (billing_charges)
+export interface PeriodCharge {
+  id: number;
+  payerKey: string;
+  payerName: string;
+  userId: string | null;
+  date: string | null;
+  description: string;
+  amountCents: number;
+}
+
 export interface PeriodInput {
+  charges?: PeriodCharge[];
   flights: BillingFlight[];
   // Free-hour minutes each member had already flown before this period,
   // by `${userId}:${year}`
@@ -463,6 +475,22 @@ export function billPeriod(input: PeriodInput, ctx: BillingContext): PeriodBill 
         inputHash: flight?.inputHash ?? null,
       });
     }
+  }
+
+  for (const charge of input.charges ?? []) {
+    payerBill(charge.payerKey, charge.payerName, charge.userId).lines.push({
+      kind: "charge",
+      flightId: null,
+      registration: null,
+      flightDate: charge.date,
+      purposeCode: null,
+      minutes: 0,
+      landings: 0,
+      centsPerHour: null,
+      amountCents: charge.amountCents,
+      description: charge.description,
+      inputHash: null,
+    });
   }
 
   const bills = [...payers.values()];

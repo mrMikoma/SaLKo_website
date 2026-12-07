@@ -126,7 +126,7 @@ export async function closeBillingPeriod(
   if (period.closedAt) return { status: "error", error: "Jakso on jo suljettu" };
 
   await syncFlightSheets(access.user.fullName || "laskuttaja", { wait: true });
-  const { bill, flights } = await computeOpenPeriod(period);
+  const { bill, flights, charges } = await computeOpenPeriod(period);
   if (bill.blockers.length > 0) {
     const rows = bill.blockers.reduce((sum, blocker) => sum + blocker.rows.length, 0);
     return {
@@ -135,7 +135,7 @@ export async function closeBillingPeriod(
     };
   }
   if (bill.payers.length === 0 && bill.unbilled.length === 0) {
-    return { status: "error", error: "Jaksossa ei ole lentoja" };
+    return { status: "error", error: "Jaksossa ei ole laskutettavaa" };
   }
 
   // The sheet: every flight of the period, by aircraft
@@ -183,6 +183,12 @@ export async function closeBillingPeriod(
     );
     if (locked.rows[0]?.closed_at) {
       throw new FlightSheetWriteError("Jakso on jo suljettu");
+    }
+    // A charge added or removed since the bill was worked out
+    const now = await client.query("SELECT id FROM billing_charges WHERE period_id = $1 ORDER BY id", [id]);
+    const used = charges.map((charge) => charge.id).sort((a, b) => a - b);
+    if (now.rows.map((row) => row.id).join() !== used.join()) {
+      throw new FlightSheetWriteError("Jakson veloitukset muuttuivat juuri. Yritä uudelleen.");
     }
     await client.query(
       `INSERT INTO billing_payers (period_id, payer_key, payer_name, user_id, total_cents)

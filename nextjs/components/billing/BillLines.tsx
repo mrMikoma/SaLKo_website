@@ -7,6 +7,7 @@ const KIND_LABEL: Record<LineKind, string> = {
   credit: "Hyvitys",
   adjustment: "Korjaus",
   unbilled: "Ei laskuteta",
+  charge: "",
 };
 
 // Credits and corrections can be negative: "−0:20"
@@ -41,7 +42,7 @@ const BillLines = ({ lines, totalCents }: { lines: BillLine[]; totalCents?: numb
             )}
             {line.description}
           </td>
-          <td className="px-2 py-1 text-right tabular-nums">{signedMinutes(line.minutes)}</td>
+          <td className="px-2 py-1 text-right tabular-nums">{line.kind === "charge" ? "" : signedMinutes(line.minutes)}</td>
           <td className="px-2 py-1 text-right tabular-nums hidden sm:table-cell">
             {line.centsPerHour !== null ? formatRate(line.centsPerHour) : ""}
           </td>

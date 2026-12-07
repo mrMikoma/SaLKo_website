@@ -486,7 +486,7 @@ CREATE TABLE IF NOT EXISTS billing_lines (
   id SERIAL PRIMARY KEY,
   period_id INT NOT NULL REFERENCES billing_periods (id) ON DELETE CASCADE,
   payer_key TEXT, -- NULL on unbilled lines
-  kind TEXT NOT NULL CHECK (kind IN ('flight', 'minimum', 'credit', 'adjustment', 'unbilled')),
+  kind TEXT NOT NULL CHECK (kind IN ('flight', 'minimum', 'credit', 'adjustment', 'unbilled', 'charge')),
   flight_id UUID, -- sheet_flights.id; no foreign key, the row can leave the sheet
   registration TEXT,
   flight_date DATE,
@@ -502,6 +502,26 @@ CREATE TABLE IF NOT EXISTS billing_lines (
 
 CREATE INDEX IF NOT EXISTS idx_billing_lines_period ON billing_lines (period_id, payer_key);
 CREATE INDEX IF NOT EXISTS idx_billing_lines_flight ON billing_lines (flight_id);
+
+-- Other charges (hangar rent, rentals, fees…) added to a billing period. They
+-- are billed with the period's flights, on the same invoice.
+CREATE TABLE IF NOT EXISTS billing_charges (
+  id SERIAL PRIMARY KEY,
+  period_id INT NOT NULL REFERENCES billing_periods (id) ON DELETE CASCADE,
+  payer_key TEXT NOT NULL, -- as in billing_payers
+  payer_name TEXT NOT NULL,
+  user_id TEXT REFERENCES users (id) ON DELETE SET NULL,
+  line_date DATE,
+  description TEXT NOT NULL,
+  quantity NUMERIC(10, 2) NOT NULL,
+  unit TEXT NOT NULL,
+  unit_cents INT NOT NULL,
+  amount_cents INT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  created_by TEXT REFERENCES users (id) ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_billing_charges_period ON billing_charges (period_id);
 
 -- Hours per aircraft per year from before the flight log sheet, typed in on
 -- /admin/tilastot. Years the sheet has are counted from its flights instead.

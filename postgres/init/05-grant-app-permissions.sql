@@ -42,6 +42,8 @@ GRANT USAGE, SELECT ON SEQUENCE sheet_sync_runs_id_seq TO :app_user;
 GRANT USAGE, SELECT ON SEQUENCE flight_status_changes_id_seq TO :app_user;
 GRANT USAGE, SELECT ON SEQUENCE billing_periods_id_seq TO :app_user;
 GRANT USAGE, SELECT ON SEQUENCE billing_lines_id_seq TO :app_user;
+GRANT SELECT, INSERT, UPDATE, DELETE ON billing_charges TO :app_user;
+GRANT USAGE, SELECT ON SEQUENCE billing_charges_id_seq TO :app_user;
 GRANT USAGE, SELECT ON SEQUENCE price_items_id_seq TO :app_user;
 GRANT USAGE, SELECT ON SEQUENCE invoices_id_seq TO :app_user;
 GRANT USAGE, SELECT ON SEQUENCE invoice_lines_id_seq TO :app_user;
@@ -58,5 +60,5 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
   applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 REVOKE ALL ON schema_migrations FROM :app_user;
-INSERT INTO schema_migrations (filename, checksum) VALUES ('021_bulletin_email.sql', 'init')
+INSERT INTO schema_migrations (filename, checksum) VALUES ('022_billing_charges.sql', 'init')
 ON CONFLICT (filename) DO NOTHING;

@@ -105,6 +105,16 @@ test("bills a period: minimum, unbilled flights, closing and payment", async ({ 
   await expect(page.getByText("Minimilaskutus 30 min (lento 20 min)")).toBeVisible();
   await expect(page.getByText("Ei laskuteta: 1 lentoa, 0:30 h")).toBeVisible();
 
+  // Another charge goes on the same bill, and can be taken off again
+  await page.getByText("Lisää veloitus").click();
+  await page.getByLabel("Muu maksaja, ei jäsen (nimi)").fill("E2E Vuokraaja");
+  await page.getByLabel("Selite").fill("Hallipaikka");
+  await page.getByLabel("À-hinta €").fill("50");
+  await page.getByRole("button", { name: "Lisää rivi" }).click();
+  await expect(page.getByText("Yhteensä 267,00 €")).toBeVisible();
+  await page.getByRole("button", { name: "Poista veloitus: E2E Vuokraaja, Hallipaikka" }).click();
+  await expect(page.getByText("Yhteensä 217,00 €")).toBeVisible();
+
   await page.getByRole("button", { name: "Sulje jakso" }).click();
   // The page turns into the closed period
   await expect(page.getByText(/ · suljettu \d/)).toBeVisible({ timeout: 30_000 });
@@ -185,4 +195,27 @@ test("bills a period: minimum, unbilled flights, closing and payment", async ({ 
   await bill.click();
   await expect(memberPage.getByRole("link", { name: /^Lasku \d{8} ja maksutiedot$/ })).toBeVisible();
   await member.close();
+
+  // A period with only a charge: closed and invoiced like a flight bill
+  await page.goto("/admin/laskutus");
+  await page.getByLabel("Nimi (myös taulukon Laskutusjakso)").fill(`${period}-V`);
+  await page.getByLabel("Alkaa").fill(isoDay.replace("2024", "2019").replace("02-29", "02-28"));
+  await page.getByLabel("Päättyy").fill(isoDay.replace("2024", "2019").replace("02-29", "02-28"));
+  await page.getByRole("button", { name: "Luo jakso" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: `Laskutusjakso ${period}-V` })).toBeVisible({
+    timeout: 30_000,
+  });
+  await page.getByText("Lisää veloitus").click();
+  await page.getByLabel("Muu maksaja, ei jäsen (nimi)").fill("E2E Vuokraaja");
+  await page.getByLabel("Selite").fill("Hallipaikka");
+  await page.getByLabel("À-hinta €").fill("50");
+  await page.getByRole("button", { name: "Lisää rivi" }).click();
+  await expect(page.getByText("Yhteensä 50,00 €")).toBeVisible();
+  await page.getByRole("button", { name: "Sulje jakso" }).click();
+  await expect(page.getByText(/ · suljettu \d/)).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Luo laskuluonnokset" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "1 luonnos luotu" })).toBeVisible();
+  await page.getByRole("link", { name: "Laskuluonnos" }).click();
+  await expect(page.getByRole("article")).toContainText(`Lasku ${period}-V`);
+  await expect(page.getByRole("article")).toContainText("Hallipaikka");
 });

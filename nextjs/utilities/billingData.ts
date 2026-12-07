@@ -14,6 +14,7 @@ import {
   FreeHourSettings,
   LineKind,
   PayerBill,
+  PeriodCharge,
   payerOf,
   PayerType,
   PeriodBill,
@@ -250,7 +251,35 @@ async function freeHourPositions(
   return positions;
 }
 
+export interface Charge extends PeriodCharge {
+  quantity: number;
+  unit: string;
+  unitCents: number;
+}
+
+export async function getPeriodCharges(periodId: number): Promise<Charge[]> {
+  const response = await connectionPool.query(
+    `SELECT id, payer_key, payer_name, user_id, line_date, description, quantity, unit, unit_cents, amount_cents
+     FROM billing_charges WHERE period_id = $1 ORDER BY payer_name, id`,
+    [periodId]
+  );
+  return response.rows.map((row) => ({
+    id: row.id,
+    payerKey: row.payer_key,
+    payerName: row.payer_name,
+    userId: row.user_id,
+    date: row.line_date ? day(row.line_date) : null,
+    description: row.description,
+    quantity: Number(row.quantity),
+    unit: row.unit,
+    unitCents: row.unit_cents,
+    amountCents: row.amount_cents,
+  }));
+}
+
 export interface OpenPeriodBill {
+  // The other charges the bill includes
+  charges: Charge[];
   bill: PeriodBill;
   flights: BillingFlight[];
 }
@@ -263,12 +292,13 @@ export async function computeOpenPeriod(period: BillingPeriod): Promise<OpenPeri
   );
   const first = firstOpen.rows[0]?.id === period.id;
   const flights = await openPeriodFlights(period, first);
-  const [earlierEligible, changed] = await Promise.all([
+  const [charges, earlierEligible, changed] = await Promise.all([
+    getPeriodCharges(period.id),
     freeHourPositions(period, flights, ctx),
     // Corrections go into the first open period
     first ? changedSinceBilling() : Promise.resolve([]),
   ]);
-  return { bill: billPeriod({ flights, earlierEligible, changed }, ctx), flights };
+  return { bill: billPeriod({ flights, earlierEligible, changed, charges }, ctx), flights, charges };
 }
 
 /**
@@ -341,7 +371,7 @@ function toLine(row: Record<string, unknown>): BillLine {
   };
 }
 
-const LINE_ORDER: Record<LineKind, number> = { flight: 0, minimum: 1, credit: 2, adjustment: 3, unbilled: 4 };
+const LINE_ORDER: Record<LineKind, number> = { flight: 0, minimum: 1, credit: 2, adjustment: 3, unbilled: 4, charge: 5 };
 
 /** A closed period as it was billed */
 async function closedPeriodBill(period: BillingPeriod) {

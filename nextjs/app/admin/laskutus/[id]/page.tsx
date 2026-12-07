@@ -6,7 +6,11 @@ import { auth } from "@/auth";
 import { hasPermission } from "@/utilities/roles";
 import { isBillingEnabled } from "@/utilities/features";
 import { ensureFreshSync } from "@/utilities/flightSync";
-import { getPeriodView } from "@/utilities/billingData";
+import { getPeriodCharges, getPeriodView } from "@/utilities/billingData";
+import { getInvoiceRecipients } from "@/utilities/invoiceData";
+import { invoicePresets } from "@/utilities/invoices";
+import { getPriceList } from "@/utilities/priceList";
+import PeriodCharges from "@/components/billing/PeriodCharges";
 import { euros } from "@/utilities/billing";
 import { formatDateTime, formatFullDate, formatMinutes } from "@/utilities/flightFormat";
 import BillLines, { signedMinutes } from "@/components/billing/BillLines";
@@ -50,6 +54,9 @@ export default async function BillingPeriodPage({ params }: PageProps) {
   const open = !period.closedAt;
   const unbilledMinutes = bill.unbilled.reduce((sum, line) => sum + line.minutes, 0);
   const invoices = open ? {} : await getPeriodInvoices(period.id);
+  const chargeForm = open
+    ? await Promise.all([getPeriodCharges(period.id), getInvoiceRecipients(), getPriceList()])
+    : null;
   // Payers who still need an invoice: something to pay, not paid already
   const uninvoiced = bill.payers.filter(
     (payer) => payer.totalCents > 0 && !payers[payer.key]?.paidAt && !invoices[payer.key]
@@ -120,6 +127,15 @@ export default async function BillingPeriodPage({ params }: PageProps) {
         </div>
       )}
 
+      {chargeForm && (
+        <PeriodCharges
+          periodId={period.id}
+          charges={chargeForm[0]}
+          recipients={chargeForm[1]}
+          presets={invoicePresets(chargeForm[2].items)}
+        />
+      )}
+
       {!open && bill.payers.length > 0 && (
         <div className="bg-white rounded-lg shadow p-6 space-y-3">
           <h2 className="text-xl font-semibold">Laskut</h2>
@@ -167,7 +183,7 @@ export default async function BillingPeriodPage({ params }: PageProps) {
           <p className="text-lg font-semibold tabular-nums">Yhteensä {euros(bill.totalCents)}</p>
         </div>
         {bill.payers.length === 0 ? (
-          <p className="p-6 text-gray-600">Jaksossa ei ole laskutettavia lentoja.</p>
+          <p className="p-6 text-gray-600">Jaksossa ei ole laskutettavaa.</p>
         ) : (
           <ul className="divide-y divide-gray-200">
             {bill.payers.map((payer) => {

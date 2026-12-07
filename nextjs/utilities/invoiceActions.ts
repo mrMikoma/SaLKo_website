@@ -11,7 +11,8 @@ import { isBillingEnabled } from "@/utilities/features";
 import { syncFlightSheets } from "@/utilities/flightSync";
 import { SHEET_ZONE } from "@/utilities/flightSheetParser";
 import { formatFullDate } from "@/utilities/flightFormat";
-import { getBillingContext, getCorrectionInput, getPeriodView } from "@/utilities/billingData";
+import { getBillingContext, getCorrectionInput, getPeriodCharges, getPeriodView } from "@/utilities/billingData";
+import { nameKey } from "@/utilities/flightSheetParser";
 import { correctPayerBill, CorrectionChange, BillLine } from "@/utilities/billing";
 import { writePayerPaid } from "@/utilities/billingPayments";
 import { deliverEmails, queueEmail } from "@/utilities/mail";
@@ -260,6 +261,29 @@ export async function createInvoices(
   }
 }
 
+/** A period invoice's heading and rows: the flights, then the other charges */
+function periodInvoiceContent(
+  period: { name: string; startsOn: string; endsOn: string },
+  flights: InvoiceLineInput[],
+  charges: Awaited<ReturnType<typeof getPeriodCharges>>
+) {
+  const dates = `${formatFullDate(period.startsOn)}–${formatFullDate(period.endsOn)}`;
+  const other: InvoiceLineInput[] = charges.map((charge) => ({
+    source: "other",
+    lineDate: charge.date,
+    description: charge.description,
+    quantity: charge.quantity,
+    unit: charge.unit,
+    unitCents: charge.unitCents,
+    amountCents: charge.amountCents,
+  }));
+  return {
+    title: other.length === 0 ? `Lentolasku ${period.name}` : `Lasku ${period.name}`,
+    message: flights.length > 0 ? `Lennot ${dates}.` : `Veloitukset ${dates}.`,
+    lines: [...flights, ...other],
+  };
+}
+
 /**
  * Drafts for a closed period: one per payer with something to pay, who
  * hasn't paid already and has no invoice for it yet
@@ -288,8 +312,7 @@ export async function createPeriodInvoices(
     [toBill.map((payer) => payer.userId).filter(Boolean)]
   );
   const userOf = new Map(users.rows.map((row) => [row.id, row]));
-  const title = `Lentolasku ${period.name}`;
-  const message = `Lennot ${formatFullDate(period.startsOn)}–${formatFullDate(period.endsOn)}.`;
+  const charges = await getPeriodCharges(periodId);
   const drafts: NewInvoice[] = toBill.map((payer) => {
     const user = payer.userId ? userOf.get(payer.userId) : null;
     return {
@@ -299,9 +322,11 @@ export async function createPeriodInvoices(
       address: user ? postalAddress(user) : "",
       periodId,
       payerKey: payer.key,
-      title,
-      message,
-      lines: flightInvoiceLines(payer.lines),
+      ...periodInvoiceContent(
+        period,
+        flightInvoiceLines(payer.lines),
+        charges.filter((charge) => charge.payerKey === payer.key)
+      ),
     };
   });
 
@@ -692,6 +717,92 @@ export async function cancelInvoice(id: number, reason: string): Promise<ActionR
     [id, access.user.id, parsed.data]
   );
   if (updated.rowCount === 0) return { status: "error", error: "Vain avoimen laskun voi mitätöidä" };
+  revalidateInvoices();
+  return { status: "success", result: null };
+}
+
+/*
+ * Other charges in an open billing period
+ */
+
+const chargeSchema = z.object({
+  periodId: z.number().int().positive(),
+  userIds: z.array(z.string().min(1)).max(500),
+  otherName: z.string().trim().max(120, "Nimi on liian pitkä"),
+  line: z.unknown(),
+});
+
+/** The same charge to each chosen member, and to someone typed in */
+export async function addPeriodCharges(input: z.input<typeof chargeSchema>): Promise<ActionResult<{ added: number }>> {
+  const access = await requireBillingAdmin();
+  if ("error" in access) return { status: "error", error: access.error };
+  const parsed = chargeSchema.safeParse(input);
+  if (!parsed.success) return { status: "error", error: parsed.error.issues[0].message };
+  const { periodId, otherName } = parsed.data;
+  const line = parseLine(parsed.data.line);
+  if ("error" in line) return { status: "error", error: line.error };
+
+  const ids = [...new Set(parsed.data.userIds)];
+  const users = await pool.query(
+    `SELECT id, coalesce(full_name, name, email) AS name FROM users WHERE id = ANY($1) AND deactivated_at IS NULL`,
+    [ids]
+  );
+  if (users.rows.length !== ids.length) {
+    return { status: "error", error: "Osaa valituista jäsenistä ei löytynyt. Lataa sivu uudelleen." };
+  }
+  const payers = users.rows.map((user) => ({ key: `user:${user.id}`, name: user.name, user_id: user.id }));
+  // The same key as a non-member's flights, so both land on one invoice
+  if (otherName) payers.push({ key: `name:${nameKey(otherName)}`, name: otherName, user_id: null });
+  if (payers.length === 0) return { status: "error", error: "Valitse vähintään yksi maksaja" };
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    // Locked, so a period can't close around a new charge
+    const period = await client.query("SELECT closed_at FROM billing_periods WHERE id = $1 FOR UPDATE", [periodId]);
+    if (!period.rows[0] || period.rows[0].closed_at) {
+      await client.query("ROLLBACK");
+      return { status: "error", error: "Veloituksia voi lisätä vain avoimeen jaksoon" };
+    }
+    await client.query(
+      `INSERT INTO billing_charges (period_id, payer_key, payer_name, user_id, line_date, description,
+         quantity, unit, unit_cents, amount_cents, created_by)
+       SELECT $1, p.key, p.name, p.user_id, $3, $4, $5, $6, $7, $8, $9
+       FROM jsonb_to_recordset($2::jsonb) AS p(key text, name text, user_id text)`,
+      [
+        periodId,
+        JSON.stringify(payers),
+        line.lineDate,
+        line.description,
+        line.quantity,
+        line.unit,
+        line.unitCents,
+        line.amountCents,
+        access.user.id,
+      ]
+    );
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    log.error("Adding period charges failed", { err: error, periodId });
+    return { status: "error", error: "Veloituksen lisäys epäonnistui" };
+  } finally {
+    client.release();
+  }
+  revalidateInvoices();
+  return { status: "success", result: { added: payers.length } };
+}
+
+export async function removePeriodCharge(id: number): Promise<ActionResult> {
+  const access = await requireBillingAdmin();
+  if ("error" in access) return { status: "error", error: access.error };
+  if (!Number.isInteger(id)) return { status: "error", error: "Virheellinen pyyntö" };
+  const removed = await pool.query(
+    `DELETE FROM billing_charges c USING billing_periods p
+     WHERE c.id = $1 AND p.id = c.period_id AND p.closed_at IS NULL`,
+    [id]
+  );
+  if (removed.rowCount === 0) return { status: "error", error: "Veloitusta ei voi enää poistaa" };
   revalidateInvoices();
   return { status: "success", result: null };
 }

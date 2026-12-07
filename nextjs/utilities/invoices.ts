@@ -115,7 +115,8 @@ export interface InvoiceLineInput {
 /** A closed period's lines for one payer, as invoice lines */
 export function flightInvoiceLines(lines: BillLine[]): InvoiceLineInput[] {
   return lines
-    .filter((line) => line.kind !== "unbilled")
+    // Other charges come from billing_charges, with their quantity and price
+    .filter((line) => line.kind !== "unbilled" && line.kind !== "charge")
     .map((line) => ({
       source: "flight",
       lineDate: line.flightDate,
