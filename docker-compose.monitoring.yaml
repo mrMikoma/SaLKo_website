@@ -37,7 +37,7 @@ services:
       - traefik.http.services.prometheus.loadbalancer.server.port=9090
 
   loki:
-    image: grafana/loki:3.7.10
+    image: grafana/loki:3.7.11
     container_name: ${NAME_PREFIX}-loki
     command: -config.file=/etc/loki/loki-config.yaml
     volumes:
