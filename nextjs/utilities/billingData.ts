@@ -271,6 +271,41 @@ export async function computeOpenPeriod(period: BillingPeriod): Promise<OpenPeri
   return { bill: billPeriod({ flights, earlierEligible, changed }, ctx), flights };
 }
 
+/**
+ * One payer's lines in a closed period, the flights among them that have
+ * changed in the sheet since (null: removed), and those already corrected by a
+ * later period's "Korjaus" line
+ */
+export async function getCorrectionInput(periodId: number, payerKey: string) {
+  const [lines, changed] = await Promise.all([
+    connectionPool.query(`${LINE_SELECT} WHERE l.period_id = $1 AND l.payer_key = $2 ORDER BY l.flight_date, l.id`, [
+      periodId,
+      payerKey,
+    ]),
+    connectionPool.query(
+      `SELECT l.flight_id,
+              EXISTS (SELECT 1 FROM billing_lines later
+                      WHERE later.flight_id = l.flight_id AND later.period_id <> l.period_id AND later.id > l.id) AS later
+       FROM billing_lines l
+       LEFT JOIN sheet_flights f ON f.id = l.flight_id AND f.missing_since IS NULL
+       WHERE l.period_id = $1 AND l.payer_key = $2 AND l.kind = 'flight'
+         AND f.input_hash IS DISTINCT FROM l.input_hash`,
+      [periodId, payerKey]
+    ),
+  ]);
+  const ids = changed.rows.filter((row) => !row.later).map((row) => row.flight_id as string);
+  const flights = await connectionPool.query(
+    `${FLIGHT_SELECT} WHERE f.missing_since IS NULL AND f.id = ANY($1::uuid[])`,
+    [ids]
+  );
+  const found = new Map(flights.rows.map(toFlight).map((flight) => [flight.id, flight]));
+  return {
+    lines: lines.rows.map(toLine),
+    current: new Map(ids.map((id) => [id, found.get(id) ?? null])),
+    correctedLater: changed.rows.length - ids.length,
+  };
+}
+
 export interface PayerStatus {
   email: string | null;
   paidAt: string | null;
@@ -331,7 +366,8 @@ async function closedPeriodBill(period: BillingPeriod) {
       .filter((l) => l.payerKey === row.payer_key)
       .map((l) => l.line)
       .sort((a, b) => (a.flightDate ?? "").localeCompare(b.flightDate ?? "") || LINE_ORDER[a.kind] - LINE_ORDER[b.kind]);
-    const flights = own.filter((line) => line.kind === "flight");
+    // A correction leaves an empty line for a flight taken off the bill
+    const flights = own.filter((line) => line.kind === "flight" && (line.minutes !== 0 || line.amountCents !== 0));
     return {
       key: row.payer_key,
       name: row.payer_name,

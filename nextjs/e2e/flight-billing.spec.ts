@@ -132,6 +132,27 @@ test("bills a period: minimum, unbilled flights, closing and payment", async ({ 
   await expect(invoice.getByRole("row").filter({ hasText: "Yhteensä" })).toContainText("217,00 €");
   await page.getByRole("button", { name: /^(Lähetä lasku|Viimeistele lasku)/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: /^Lasku \d{8}$/ })).toBeVisible();
+  const sentUrl = page.url();
+
+  // The paper book shows the trip landed 10 minutes later: the sent bill is
+  // corrected, which cancels it and makes a new draft
+  await page.getByRole("button", { name: "Korjaa lasku" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "eivät ole muuttuneet" })).toBeVisible();
+  await page.goto("/admin/lennot/tuonti");
+  await pastePage(page, [`${paperDay}\t${pilot}\t\t1\tEFSA\tEFJO\t12.00\t12.50\t1\tMAT`]);
+  await page.getByRole("button", { name: "Tarkista sivu" }).click();
+  await expect(page.getByText("Eroaa", { exact: true })).toHaveCount(1);
+  await page.getByRole("button", { name: "Tallenna sivu taulukkoon" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "1 korjattu" })).toBeVisible();
+  await page.goto(sentUrl);
+  await page.getByRole("button", { name: "Korjaa lasku" }).click();
+  await expect(page.getByText("Laskun summa 217,00 € → 248,00 €")).toBeVisible();
+  await page.getByLabel("Korjauksen syy (näkyy mitätöidyssä laskussa)").fill("Laskeutumisaika korjattu");
+  await page.getByRole("button", { name: "Vahvista korjaus" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Luonnos: E2E user" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("article").getByRole("row").filter({ hasText: "Yhteensä" })).toContainText("248,00 €");
+  await page.getByRole("button", { name: /^(Lähetä lasku|Viimeistele lasku)/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: /^Lasku \d{8}$/ })).toBeVisible();
   await page.getByRole("button", { name: "Merkitse maksetuksi" }).click();
   await expect(page.getByRole("button", { name: "Peru maksu" })).toBeVisible();
   const paid = await query(
@@ -144,14 +165,14 @@ test("bills a period: minimum, unbilled flights, closing and payment", async ({ 
   await expect(page.getByRole("listitem").filter({ hasText: "E2E user" })).toContainText("Maksettu");
 
   const csv = await (await page.request.get(`${periodUrl}/csv?taso=maksajat`)).text();
-  expect(csv).toContain(`${period};E2E user;${accounts.user!.email};kyllä;2;60;3;217,00;`);
+  expect(csv).toContain(`${period};E2E user;${accounts.user!.email};kyllä;2;70;3;248,00;`);
 
   // The member sees the bill
   const member = await browser.newContext({ storageState: accounts.user!.storageState });
   const memberPage = await member.newPage();
   await memberPage.goto("/jasenalue/lentopaivakirja");
   const bill = memberPage.locator("summary").filter({ hasText: `Jakso ${period}` });
-  await expect(bill).toContainText("217,00 €");
+  await expect(bill).toContainText("248,00 €");
   await expect(bill).toContainText("Maksettu");
   await bill.click();
   await expect(memberPage.getByRole("link", { name: /^Lasku \d{8} ja maksutiedot$/ })).toBeVisible();

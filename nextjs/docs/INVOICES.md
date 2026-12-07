@@ -19,6 +19,13 @@ The website issues and sends the club's bills (laskut) by email: flight bills fr
 3. **Paid (Maksettu)** is marked by hand on the invoice's page; "Peru maksu" reopens it. For a flight bill this also marks the period's payer paid and writes Maksettu for their flights in the sheet (`writePayerPaid` in `utilities/billingPayments.ts`). Marking the payer paid on the period page does the same to the invoice.
 4. **Cancelled (Mitätöity):** an open invoice can be cancelled with a reason, which shows on it. Its number stays used. A period's payer can then get a new invoice.
 
+**Correcting a sent flight bill ("Korjaa lasku")**, for an open invoice whose flights have changed in the sheet since the period closed (`correctPayerBill` in `utilities/billing.ts`):
+- shows each changed flight's old and new amount before anything is stored;
+- replaces those flights' lines in the period, so a later period doesn't correct them again;
+- cancels the invoice with the reason and makes a new draft, keeping its typed-in rows. No draft when nothing is left to pay.
+
+Unchanged flights keep their lines. A changed flight keeps the free minutes it was given, up to its new time, and the page warns to check them. A flight whose payer changed leaves this bill, and the first open period bills the new payer. A paid invoice isn't corrected this way: the difference goes to the first open period as a "Korjaus" line.
+
 An invoice past its due date shows as **Erääntynyt**.
 
 ## What the member gets
