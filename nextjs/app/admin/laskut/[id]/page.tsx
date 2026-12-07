@@ -18,6 +18,7 @@ import {
   OpenInvoiceActions,
   PaidInvoiceActions,
 } from "@/components/invoices/InvoiceActions";
+import CorrectInvoice from "@/components/invoices/CorrectInvoice";
 import PrintButton from "@/components/billing/PrintButton";
 
 export const metadata = {
@@ -110,6 +111,7 @@ export default async function InvoicePage({ params }: PageProps) {
             <section className={card}>
               <h2 className="text-xl font-semibold">Avoin lasku</h2>
               <OpenInvoiceActions invoice={invoice} />
+              {invoice.periodId && <CorrectInvoice id={invoice.id} />}
             </section>
           )}
           {invoice.status === "paid" && (

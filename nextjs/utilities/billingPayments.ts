@@ -56,7 +56,8 @@ export async function writePayerPaid(
   const flights = await connectionPool.query(
     `SELECT l.flight_id, l.registration FROM billing_lines l
      JOIN sheet_flights f ON f.id = l.flight_id AND f.missing_since IS NULL
-     WHERE l.period_id = $1 AND l.payer_key = $2 AND l.kind = 'flight'`,
+     WHERE l.period_id = $1 AND l.payer_key = $2 AND l.kind = 'flight'
+       AND (l.minutes <> 0 OR l.amount_cents <> 0)`,
     [periodId, payerKey]
   );
   const updates = new Map<string, BillingCellUpdate[]>();

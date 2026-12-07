@@ -11,7 +11,8 @@ import { isBillingEnabled } from "@/utilities/features";
 import { syncFlightSheets } from "@/utilities/flightSync";
 import { SHEET_ZONE } from "@/utilities/flightSheetParser";
 import { formatFullDate } from "@/utilities/flightFormat";
-import { getPeriodView } from "@/utilities/billingData";
+import { getBillingContext, getCorrectionInput, getPeriodView } from "@/utilities/billingData";
+import { correctPayerBill, CorrectionChange, BillLine } from "@/utilities/billing";
 import { writePayerPaid } from "@/utilities/billingPayments";
 import { deliverEmails, queueEmail } from "@/utilities/mail";
 import { MAIL_PURPOSES, mailMode } from "@/utilities/mailConfig";
@@ -147,14 +148,8 @@ interface NewInvoice {
   lines: InvoiceLineInput[];
 }
 
-/** Stores drafts in one transaction; returns their ids */
-async function insertDrafts(drafts: NewInvoice[], createdBy: string): Promise<number[]> {
-  const client = await pool.connect();
-  try {
-    await client.query("BEGIN");
-    const ids: number[] = [];
-    for (const draft of drafts) {
-      const response = await client.query(
+async function insertDraft(db: Db, draft: NewInvoice, createdBy: string): Promise<number> {
+  const response = await db.query(
         `INSERT INTO invoices (user_id, recipient_name, recipient_email, recipient_address, period_id, payer_key,
            title, message, created_by)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
@@ -169,11 +164,21 @@ async function insertDrafts(drafts: NewInvoice[], createdBy: string): Promise<nu
           draft.message,
           createdBy,
         ]
-      );
-      const id = response.rows[0].id;
-      await insertLines(client, id, draft.lines);
-      await updateTotal(client, id);
-      ids.push(id);
+  );
+  const id = response.rows[0].id;
+  await insertLines(db, id, draft.lines);
+  await updateTotal(db, id);
+  return id;
+}
+
+/** Stores drafts in one transaction; returns their ids */
+async function insertDrafts(drafts: NewInvoice[], createdBy: string): Promise<number[]> {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const ids: number[] = [];
+    for (const draft of drafts) {
+      ids.push(await insertDraft(client, draft, createdBy));
     }
     await client.query("COMMIT");
     return ids;
@@ -689,6 +694,156 @@ export async function cancelInvoice(id: number, reason: string): Promise<ActionR
   if (updated.rowCount === 0) return { status: "error", error: "Vain avoimen laskun voi mitätöidä" };
   revalidateInvoices();
   return { status: "success", result: null };
+}
+
+/*
+ * Correcting a sent flight bill
+ */
+
+export interface CorrectionPreview {
+  changes: CorrectionChange[];
+  warnings: string[];
+  oldTotalCents: number;
+  newTotalCents: number;
+}
+
+async function planCorrection(id: number, syncedBy: string) {
+  const invoice = Number.isInteger(id) ? await getInvoice(id) : null;
+  if (!invoice || invoice.status !== "open" || invoice.periodId === null || invoice.payerKey === null) {
+    return { error: "Vain avoimen lentolaskun voi korjata" };
+  }
+  await syncFlightSheets(syncedBy, { wait: true });
+  const { periodId, payerKey } = invoice;
+  const input = await getCorrectionInput(periodId, payerKey);
+  if (input.current.size === 0) {
+    return {
+      error: input.correctedLater
+        ? "Muutokset on jo laskutettu myöhemmän jakson Korjaus-riveillä."
+        : "Laskun lennot eivät ole muuttuneet taulukossa laskutuksen jälkeen.",
+    };
+  }
+  const correction = correctPayerBill(payerKey, input.lines, input.current, await getBillingContext());
+  if (correction.blockers.length > 0) return { error: correction.blockers.join(" · ") };
+  const kept = input.lines.filter(
+    (line) => !(line.flightId && input.current.has(line.flightId) && ["flight", "minimum", "credit"].includes(line.kind))
+  );
+  const lines: BillLine[] = [...kept, ...correction.lines].sort((a, b) =>
+    (a.flightDate ?? "").localeCompare(b.flightDate ?? "")
+  );
+  // Typed-in rows of the old invoice carry over to the new one
+  const typed: InvoiceLineInput[] = invoice.lines.filter((line) => line.source === "other");
+  const billable = lines.filter((line) => line.amountCents !== 0 || line.minutes !== 0);
+  const newLines = [...flightInvoiceLines(billable), ...typed];
+  const preview: CorrectionPreview = {
+    changes: correction.changes,
+    warnings: correction.warnings,
+    oldTotalCents: invoice.totalCents,
+    newTotalCents: newLines.reduce((sum, line) => sum + line.amountCents, 0),
+  };
+  return {
+    invoice,
+    periodId,
+    payerKey,
+    preview,
+    newLines,
+    replaced: [...input.current.keys()],
+    correction,
+    payerTotal: lines.reduce((sum, line) => sum + line.amountCents, 0),
+  };
+}
+
+/** What correcting a sent flight bill would change; stores nothing */
+export async function previewInvoiceCorrection(id: number): Promise<ActionResult<CorrectionPreview>> {
+  const access = await requireBillingAdmin();
+  if ("error" in access) return { status: "error", error: access.error };
+  const plan = await planCorrection(id, access.user.fullName || "laskuttaja");
+  if ("error" in plan) return { status: "error", error: plan.error! };
+  return { status: "success", result: plan.preview };
+}
+
+/**
+ * Corrects a sent, unpaid flight bill from the sheet as it is now: updates the
+ * period's lines for the changed flights (so they aren't corrected again in a
+ * later period), cancels the invoice and makes a new draft. No draft when
+ * nothing is left to pay.
+ */
+export async function correctInvoice(
+  id: number,
+  reason: string,
+  expectedTotalCents: number
+): Promise<ActionResult<{ draftId: number | null }>> {
+  const access = await requireBillingAdmin();
+  if ("error" in access) return { status: "error", error: access.error };
+  const parsed = cancelSchema.safeParse(reason);
+  if (!parsed.success) return { status: "error", error: parsed.error.issues[0].message };
+  const plan = await planCorrection(id, access.user.fullName || "laskuttaja");
+  if ("error" in plan) return { status: "error", error: plan.error! };
+  if (plan.preview.newTotalCents !== expectedTotalCents) {
+    return { status: "error", error: "Lennot muuttuivat esikatselun jälkeen. Esikatsele uudelleen." };
+  }
+  const { invoice, periodId, payerKey } = plan;
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    // Fails here if it was paid or cancelled meanwhile
+    const cancelled = await client.query(
+      `UPDATE invoices SET status = 'cancelled', cancelled_at = NOW(), cancelled_by = $2, cancel_reason = $3
+       WHERE id = $1 AND status = 'open'`,
+      [id, access.user.id, parsed.data]
+    );
+    if (cancelled.rowCount === 0) {
+      await client.query("ROLLBACK");
+      return { status: "error", error: "Lasku ei ole enää avoin. Lataa sivu uudelleen." };
+    }
+    await client.query(
+      `DELETE FROM billing_lines
+       WHERE period_id = $1 AND payer_key = $2 AND flight_id = ANY($3::uuid[]) AND kind IN ('flight', 'minimum', 'credit')`,
+      [periodId, payerKey, plan.replaced]
+    );
+    await client.query(
+      `INSERT INTO billing_lines (period_id, payer_key, kind, flight_id, registration, flight_date,
+         purpose_code, minutes, landings, cents_per_hour, amount_cents, description, input_hash)
+       SELECT $1, $2, l.kind, l."flightId", l.registration, l."flightDate", l."purposeCode",
+              l.minutes, l.landings, l."centsPerHour", l."amountCents", l.description, l."inputHash"
+       FROM jsonb_to_recordset($3::jsonb) AS l(kind text, "flightId" uuid, registration text, "flightDate" date,
+         "purposeCode" text, minutes int, landings int, "centsPerHour" int, "amountCents" int,
+         description text, "inputHash" text)`,
+      [periodId, payerKey, JSON.stringify(plan.correction.lines)]
+    );
+    await client.query("UPDATE billing_payers SET total_cents = $3 WHERE period_id = $1 AND payer_key = $2", [
+      periodId,
+      payerKey,
+      plan.payerTotal,
+    ]);
+    const draftId =
+      plan.preview.newTotalCents > 0
+        ? await insertDraft(
+            client,
+            {
+              userId: invoice.userId,
+              name: invoice.recipientName,
+              email: invoice.recipientEmail,
+              address: invoice.recipientAddress,
+              periodId,
+              payerKey,
+              title: invoice.title,
+              message: invoice.message,
+              lines: plan.newLines,
+            },
+            access.user.id
+          )
+        : null;
+    await client.query("COMMIT");
+    revalidateInvoices();
+    return { status: "success", result: { draftId } };
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    log.error("Correcting an invoice failed", { err: error });
+    return { status: "error", error: "Laskun korjaus epäonnistui" };
+  } finally {
+    client.release();
+  }
 }
 
 /*

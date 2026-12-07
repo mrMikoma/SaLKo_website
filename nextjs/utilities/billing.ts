@@ -477,3 +477,117 @@ export function billPeriod(input: PeriodInput, ctx: BillingContext): PeriodBill 
     totalCents: bills.reduce((sum, bill) => sum + bill.totalCents, 0),
   };
 }
+
+export interface CorrectionChange {
+  flightId: string;
+  description: string;
+  beforeCents: number;
+  afterCents: number;
+}
+
+export interface PayerCorrection {
+  // The lines that replace the flight, minimum and credit lines of the changed flights
+  lines: BillLine[];
+  changes: CorrectionChange[];
+  warnings: string[];
+  blockers: string[];
+}
+
+const isOwnLine = (line: BillLine) => line.kind === "flight" || line.kind === "minimum" || line.kind === "credit";
+
+/**
+ * Recalculates one payer's bill in a closed period for the flights that have
+ * changed in the sheet since. Unchanged flights keep their lines.
+ * `billed` is the payer's lines in the period; `current` has an entry for each
+ * changed flight (null: no longer in the sheet).
+ *
+ * - The free minutes a flight was given stay, up to its new time.
+ * - A flight now paid by someone else costs this payer nothing. Its line keeps
+ *   the old input hash, so the next open period bills the new payer.
+ */
+export function correctPayerBill(
+  payerKey: string,
+  billed: BillLine[],
+  current: Map<string, BillingFlight | null>,
+  ctx: BillingContext
+): PayerCorrection {
+  const result: PayerCorrection = { lines: [], changes: [], warnings: [], blockers: [] };
+  for (const [flightId, flight] of current) {
+    const old = billed.filter((line) => line.flightId === flightId && isOwnLine(line));
+    const was = old.find((line) => line.kind === "flight");
+    if (!was) continue;
+    const name = `${was.flightDate ?? ""} ${was.registration ?? ""} ${was.description}`.trim();
+    const problem = flight ? correctionBlocker(flight, ctx) : null;
+    if (problem) {
+      result.blockers.push(`${name}: ${problem.message}`);
+      continue;
+    }
+    const now = flight ? flightAmount(flight, ctx) : null;
+    const own = now?.payer.kind === "payer" && now.payer.key === payerKey;
+    const lines: BillLine[] = [];
+    if (!flight || !own) {
+      lines.push({
+        ...was,
+        minutes: 0,
+        landings: 0,
+        amountCents: 0,
+        description: flight ? "Korjattu: ei laskuteta tältä maksajalta" : "Korjattu: lento poistettu taulukosta",
+        inputHash: flight ? was.inputHash : null,
+      });
+    } else {
+      const minutes = now.minutes;
+      const perHour = now.perHour!;
+      const line = (kind: LineKind, extra: Partial<BillLine>): BillLine => ({
+        kind,
+        flightId,
+        registration: flight.registration,
+        flightDate: flight.flightDate,
+        purposeCode: flight.purposeCode,
+        minutes: 0,
+        landings: 0,
+        centsPerHour: perHour,
+        amountCents: 0,
+        description: label(flight),
+        inputHash: flight.inputHash,
+        ...extra,
+      });
+      lines.push(line("flight", { minutes, landings: flight.landings ?? 0, amountCents: now.cents }));
+
+      // No minimum for a flight of a series: it was short and billed without one
+      const minimum = rateOn(ctx.rates, flight.registration, flight.flightDate)!.minimumLocalMinutes;
+      const hadMinimum = old.some((l) => l.kind === "minimum");
+      const local = flight.departure !== null && flight.departure === flight.arrival;
+      if (local && minutes < minimum && (hadMinimum || was.minutes >= minimum)) {
+        lines.push(
+          line("minimum", {
+            minutes: minimum - minutes,
+            amountCents: minutesCost(minimum - minutes, perHour),
+            description: `Minimilaskutus ${minimum} min (lento ${minutes} min)`,
+          })
+        );
+      }
+
+      const given = -old.filter((l) => l.kind === "credit").reduce((sum, l) => sum + l.minutes, 0);
+      const free = Math.min(given, minutes);
+      if (free > 0) {
+        lines.push(
+          line("credit", {
+            minutes: -free,
+            amountCents: minutesCost(-free, perHour),
+            description: `Hyvitys: vapaatunti, ${free} min`,
+          })
+        );
+      }
+      if (minutes !== was.minutes && earnsFreeHour(ctx, flight, now.payer.kind === "payer" ? now.payer.userId : null)) {
+        result.warnings.push(`${name}: lentoaika muuttui, tarkista vapaatuntihyvitys.`);
+      }
+    }
+    if (flight && !own && now?.payer.kind === "payer") {
+      result.warnings.push(`${name}: maksaja on nyt ${now.payer.name}, jolle lento tulee seuraavaan avoimeen jaksoon.`);
+    }
+    result.lines.push(...lines);
+    const total = (list: BillLine[]) => list.reduce((sum, l) => sum + l.amountCents, 0);
+    result.changes.push({ flightId, description: name, beforeCents: total(old), afterCents: total(lines) });
+  }
+  return result;
+}

@@ -132,6 +132,35 @@ test("bills a period: minimum, unbilled flights, closing and payment", async ({ 
   await expect(invoice.getByRole("row").filter({ hasText: "Yhteensä" })).toContainText("217,00 €");
   await page.getByRole("button", { name: /^(Lähetä lasku|Viimeistele lasku)/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: /^Lasku \d{8}$/ })).toBeVisible();
+  const sentUrl = page.url();
+
+  // The site doesn't change billed flights, so this makes what was billed
+  // differ from the sheet, as editing the sheet would: the trip billed as 50
+  // minutes when the sheet says 40. Correcting cancels the sent bill and makes
+  // a new draft from the sheet.
+  await page.getByRole("button", { name: "Korjaa lasku" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "eivät ole muuttuneet" })).toBeVisible();
+  await query(
+    `UPDATE billing_lines SET minutes = 50, amount_cents = 15500, input_hash = 'stale'
+     WHERE kind = 'flight' AND minutes = 40 AND period_id = (SELECT id FROM billing_periods WHERE name = $1)`,
+    [period]
+  );
+  await page.getByRole("button", { name: "Korjaa lasku" }).click();
+  await expect(page.getByText("155,00 € → 124,00 €")).toBeVisible();
+  await page.getByLabel("Korjauksen syy (näkyy mitätöidyssä laskussa)").fill("Lentoaika korjattu");
+  await page.getByRole("button", { name: "Vahvista korjaus" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Luonnos: E2E user" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("article").getByRole("row").filter({ hasText: "Yhteensä" })).toContainText("217,00 €");
+  await page.getByRole("button", { name: /^(Lähetä lasku|Viimeistele lasku)/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: /^Lasku \d{8}$/ })).toBeVisible();
+  await page.goto(sentUrl);
+  await expect(page.getByText("Lentoaika korjattu").first()).toBeVisible();
+  const [{ id }] = await query(
+    `SELECT i.id FROM invoices i JOIN billing_periods p ON p.id = i.period_id
+     WHERE p.name = $1 AND i.status = 'open'`,
+    [period]
+  );
+  await page.goto(`/admin/laskut/${id}`);
   await page.getByRole("button", { name: "Merkitse maksetuksi" }).click();
   await expect(page.getByRole("button", { name: "Peru maksu" })).toBeVisible();
   const paid = await query(
