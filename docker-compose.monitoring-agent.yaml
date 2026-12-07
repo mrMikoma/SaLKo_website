@@ -142,7 +142,7 @@ services:
       - traefik.http.services.pgadmin.loadbalancer.server.port=80
 
   umami:
-    image: ghcr.io/umami-software/umami:3.5.0
+    image: ghcr.io/umami-software/umami:3.5.1
     container_name: ${NAME_PREFIX}-umami
     environment:
       - DATABASE_TYPE=postgresql

@@ -5,6 +5,9 @@ import contacts from "@/data/contacts.json";
 
 const { general } = contacts;
 
+// "v0.0.30 · 1a2b3c4": which build this is (next.config.js)
+const build = [process.env.APP_VERSION, process.env.APP_COMMIT].filter(Boolean).join(" · ");
+
 export default function Footer() {
   const firstNavigation = [
     { Esittelylennot: "/esittelylennot" },
@@ -135,6 +138,7 @@ export default function Footer() {
 
         <div className="my-10 text-sm text-center">
           Copyright © {new Date().getFullYear()}. Savonlinnan Lentokerho ry.
+          <div className="mt-1 text-xs opacity-70">{build || "kehitysversio"}</div>
         </div>
       </Container>
     </div>

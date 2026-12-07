@@ -31,6 +31,17 @@ Without working analytics and Search Console there is no way to tell whether any
 
 - [x] **0.1 Fix the Umami endpoint.** Moved the route to `app/api/umami/api/send/route.ts`. It also passes on the visitor's IP headers (`cf-connecting-ip`, `x-forwarded-for`), so Umami no longer sees every visitor as the server. **After deploy:** check in the Umami dashboard that visits arrive.
 - [ ] **0.2 Google Search Console** *(user)*: add a Domain property for `savonlinnanlentokerho.fi`, verified with a DNS TXT record in Cloudflare, and submit `https://savonlinnanlentokerho.fi/sitemap.xml`. Then import the property into **Bing Webmaster Tools**, which also feeds DuckDuckGo and Ecosia.
+- [x] **0.2b First indexing report (2026-11-09).** The coverage export (data to 2026-11-06) shows 16 pages indexed and 39 not, which looks bad but isn't: the 16 are exactly the sitemap's URLs, and the 39 are URLs Google found elsewhere. The export has only counts, not URLs, so the causes below are what the live site suggests, not confirmed. Checked live: all sitemap URLs return 200, `robots.txt` allows crawling and names the sitemap, the home page is `index, follow` with the apex canonical, and `www`/`http` return 301 to the apex.
+
+  | Reason (pages) | Likely cause | Action |
+  |---|---|---|
+  | Not found, 404 (10) | `/kerho/historiaa` and `/kerho/hallit` (hidden until the review, 3.4), plus old URLs | Wait, or publish 3.4; check the examples in Search Console |
+  | Blocked by robots.txt (8) | `/admin/`, `/jasenalue/`, `/api/*` (the home page links `/api/umami/script`), or the time before `ALLOW_INDEXING=true` | Intended; check the examples |
+  | Alternate with correct canonical (7), page with redirect (4) | `www`, `http`, trailing-slash and lowercase plane URLs, all redirecting or canonical on purpose | None |
+  | Noindex (1), other 4xx (1), duplicate without canonical (1) | The login pages are `noindex` on purpose; the other two are unknown | Check the examples |
+  | Discovered / crawled, not indexed (5 + 2) | Google's wait on a new, small site; probably `/tiedotteet` and `/kalusto/varauskalenteri` | Wait; 3.1 helps |
+
+  Don't press "Validate fix" on the rows that are intended. **Open:** is `/kalusto/varauskalenteri` meant to be public? **Re-export in 2–4 weeks** (with 0.3): indexed should stay at 16 or grow, and the 5 + 2 should shrink.
 - [ ] **0.3 Baseline.** After two to four weeks of Search Console data, write down here the top queries, clicks, impressions and average position for `/`, `/koulutus` and `/esittelylennot`.
 
 ## Phase 1: technical fixes (code, one or two PRs)

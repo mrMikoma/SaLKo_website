@@ -32,6 +32,10 @@ ENV ALLOW_INDEXING=$ALLOW_INDEXING
 ARG DEPLOYMENT_VERSION=
 ENV DEPLOYMENT_VERSION=$DEPLOYMENT_VERSION
 
+# The commit the image is built from, shown in the footer with the version
+ARG GIT_SHA=
+ENV GIT_SHA=$GIT_SHA
+
 # Next.js collects completely anonymous telemetry data about general usage.
 # Learn more here: https://nextjs.org/telemetry
 # Uncomment the following line in case you want to disable telemetry during the build.
