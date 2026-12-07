@@ -37,6 +37,22 @@ const billedFor = (f: BillingFlight): BillLine[] =>
 const correct = (billed: BillLine[], now: BillingFlight | null) =>
   correctPayerBill("user:m", billed, new Map([["f1", now]]), ctx);
 
+describe("period charges", () => {
+  const charge = { id: 1, payerKey: "user:m", payerName: "Matti", userId: "m", date: null, description: "Hallipaikka", amountCents: 5000 };
+
+  test("go on the same bill as the payer's flights", () => {
+    const bill = billPeriod({ flights: [flight()], earlierEligible: new Map(), changed: [], charges: [charge] }, ctx);
+    expect(bill.payers).toHaveLength(1);
+    expect(bill.payers[0].totalCents).toBe(13000);
+    expect(bill.payers[0].flights).toBe(1);
+  });
+
+  test("alone make a bill", () => {
+    const bill = billPeriod({ flights: [], earlierEligible: new Map(), changed: [], charges: [charge] }, ctx);
+    expect(bill.totalCents).toBe(5000);
+  });
+});
+
 describe("correctPayerBill", () => {
   test("a changed time is priced again", () => {
     const result = correct(billedFor(flight()), flight({ airborneMinutes: 50, inputHash: "new" }));
