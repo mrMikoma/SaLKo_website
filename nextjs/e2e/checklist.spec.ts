@@ -47,7 +47,7 @@ test("the emergency list and the speeds are one tap away", async ({ page }) => {
   await expect(page.getByText("MTOM")).toBeVisible();
 });
 
-test("the checklist opens without a network once it has been loaded", async ({ page, context }) => {
+test("the checklist opens without a network once it has been loaded", async ({ page, context, browserErrors }) => {
   await page.goto("/tarkistuslista");
   await expect(page.getByText("Valmis offline-käyttöön ✓")).toBeVisible({ timeout: 20_000 });
   await page.getByRole("button", { name: /Preflight inspection/ }).click();
@@ -60,4 +60,9 @@ test("the checklist opens without a network once it has been loaded", async ({ p
   await page.getByRole("button", { name: "Hätä" }).click();
   await expect(page.getByRole("button", { name: /^ENGINE FIRE – START/ })).toBeVisible();
   await context.setOffline(false);
+
+  // Chromium logs every request that can't go out while offline (the menu's
+  // link prefetches, images); the checklist needs none of them
+  const rest = browserErrors.filter((message) => !message.includes("ERR_INTERNET_DISCONNECTED"));
+  browserErrors.splice(0, browserErrors.length, ...rest);
 });
