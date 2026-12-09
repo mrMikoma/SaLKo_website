@@ -142,6 +142,10 @@ Session strategy is JWT with 30-day expiry. `trustHost: true` is required becaus
 
 Roles: `admin` has the whole admin site. `treasurer` (laskuttaja) has the flight log, billing, statistics and the price list (`VIEW_ALL_FLIGHTS`, `MANAGE_FLIGHT_LOG`, `MANAGE_BILLING`, `VIEW_STATISTICS`, `MANAGE_PRICES`) and nothing else of `/admin`: `canOpenAdminPath()` decides what `proxy.ts` lets through and what the admin nav shows, and `adminHome()` is where a treasurer lands: their first section that is switched on (`isAdminSectionOn()` in `utilities/features.ts`), so `/admin/hinnasto` where the flight log is off. `validateRoles()` checks the roles an admin gives, and refuses a treasurer without `user` or `admin`. Give a new role its permissions here, and add it to `ASSIGNABLE_ROLES` for the user forms.
 
+### Checklist (`/tarkistuslista`)
+
+An offline-capable, tickable aircraft checklist for phones: content in `nextjs/data/checklists/`, a service worker scoped to `/tarkistuslista` (`public/checklist-sw.js`). It is a draft behind `FEATURE_PAGES_IN_REVIEW` until the club approves it; see `nextjs/docs/CHECKLIST.md` (changing any text needs a new `revision`).
+
 ### Data Flow Pattern
 
 - **Server actions** (`"use server"`) in `utilities/` handle all DB mutations and are called directly from client components.

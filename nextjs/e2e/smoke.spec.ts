@@ -15,6 +15,7 @@ const publicPages = [
   "/esittelylennot",
   "/yhteystiedot",
   "/tiedotteet",
+  "/tarkistuslista",
   ...planes.map((plane) => `/kalusto/${plane.registeration}`),
 ];
 
