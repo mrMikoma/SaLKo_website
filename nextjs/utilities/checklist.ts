@@ -78,6 +78,11 @@ export function nextItemId(phase: ChecklistPhase, checked: ReadonlySet<string>):
   return itemIds(phase).find((id) => !checked.has(id)) ?? null;
 }
 
+// The last ticked line of a phase, which "undo" takes back
+export function lastTickedId(phase: ChecklistPhase, checked: ReadonlySet<string>): string | null {
+  return [...itemIds(phase)].reverse().find((id) => checked.has(id)) ?? null;
+}
+
 type Stored = { revision: string; checked: string[] };
 
 export function storageKey(checklist: Pick<Checklist, "id">): string {

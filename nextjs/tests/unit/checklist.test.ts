@@ -5,6 +5,7 @@ import {
   firstOpenPhase,
   isItem,
   itemIds,
+  lastTickedId,
   nextItemId,
   parseChecked,
   phaseProgress,
@@ -69,6 +70,13 @@ describe("ticks and progress", () => {
     expect(totalProgress(checklist.normal, checked).done).toBe(ids.length);
 
     expect(toggled(checked, ids[0]).has(ids[0])).toBe(false);
+  });
+
+  test("undo finds the last ticked line of a phase", () => {
+    const ids = itemIds(first);
+    expect(lastTickedId(first, new Set())).toBeNull();
+    expect(lastTickedId(first, new Set([ids[0], ids[2]]))).toBe(ids[2]);
+    expect(lastTickedId(first, new Set([itemIds(second)[0]]))).toBeNull();
   });
 
   test("clearing one list leaves the other", () => {

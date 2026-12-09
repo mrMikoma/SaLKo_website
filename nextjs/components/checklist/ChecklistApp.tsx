@@ -7,6 +7,8 @@ import {
   clearedPhases,
   firstOpenPhase,
   isItem,
+  itemIds,
+  lastTickedId,
   nextItemId,
   parseChecked,
   phaseProgress,
@@ -20,6 +22,7 @@ import {
 import { prepareOffline, type OfflineState } from "./offlineCache";
 
 type Tab = "normal" | "emergency" | "reference";
+type List = "normal" | "emergency";
 type Theme = "dark" | "light";
 
 const themes = {
@@ -33,6 +36,7 @@ const themes = {
     tabIdle: "text-swhite/80 hover:bg-white/10",
     tabOn: "bg-sblue text-swhite",
     done: "text-swhite/55",
+    dock: "bg-sblued border-white/15",
   },
   light: {
     page: "bg-swhite text-sblack",
@@ -44,8 +48,10 @@ const themes = {
     tabIdle: "text-gray-700 hover:bg-gray-100",
     tabOn: "bg-sblue text-swhite",
     done: "text-gray-500",
+    dock: "bg-white border-gray-300",
   },
 } as const;
+type Styles = (typeof themes)[Theme];
 
 const subscribeOnline = (callback: () => void) => {
   window.addEventListener("online", callback);
@@ -66,10 +72,15 @@ export default function ChecklistApp({ checklist }: { checklist: Checklist }) {
   const t = themes[theme];
 
   const [tab, setTab] = useState<Tab>("normal");
-  // The phase the user opened or closed by hand; undefined follows the
-  // progress (normal list) or keeps everything closed (emergency list)
-  const [manual, setManual] = useState<Partial<Record<"normal" | "emergency", string | null>>>({});
-  const [confirmReset, setConfirmReset] = useState(false);
+  // The phase the user went to by hand. In the normal list, undefined follows
+  // the progress: the first phase with something left. In the emergency list,
+  // null shows the list of emergencies.
+  const [chosen, setChosen] = useState<Record<List, string | null | undefined>>({
+    normal: undefined,
+    emergency: null,
+  });
+  // The list of all phases of the normal list, to jump around in
+  const [jumping, setJumping] = useState(false);
 
   const online = useSyncExternalStore(
     subscribeOnline,
@@ -121,30 +132,49 @@ export default function ChecklistApp({ checklist }: { checklist: Checklist }) {
 
   const update = (next: ReadonlySet<string>) => saveChecked(serializeChecked(next, checklist));
 
-  const onToggle = (list: "normal" | "emergency", phase: ChecklistPhase, id: string) => {
+  const list: List = tab === "emergency" ? "emergency" : "normal";
+  const phases = checklist[list];
+  const current = firstOpenPhase(checklist.normal, checked);
+  const chosenId = chosen[list];
+  const shownId = list === "normal" && chosenId === undefined ? current?.id ?? null : chosenId ?? null;
+  const shown = phases.find((phase) => phase.id === shownId) ?? null;
+  const shownIndex = shown ? phases.indexOf(shown) : -1;
+  const progress = totalProgress(phases, checked);
+  const nextId = shown ? nextItemId(shown, checked) : null;
+  const undoId = shown ? lastTickedId(shown, checked) : null;
+
+  const choose = (target: string | null | undefined) => {
+    setChosen((c) => ({ ...c, [list]: target }));
+    setJumping(false);
+  };
+
+  // Ticks or unticks one line. Finishing a phase of the normal list moves on
+  // to the next one.
+  const toggle = (phase: ChecklistPhase, id: string) => {
     const next = toggled(checked, id);
     update(next);
-    // A finished phase in the normal list hands over to the next one
     if (list === "normal" && phaseProgress(phase, next).complete) {
-      setManual((m) => ({ ...m, normal: undefined }));
+      setChosen((c) => ({ ...c, normal: undefined }));
     }
   };
 
-  const onHeader = (list: "normal" | "emergency", phaseId: string, isOpen: boolean) =>
-    setManual((m) => ({ ...m, [list]: isOpen ? null : phaseId }));
-
-  const phases = tab === "emergency" ? checklist.emergency : checklist.normal;
-  const progress = totalProgress(phases, checked);
-  const current = tab === "normal" ? firstOpenPhase(checklist.normal, checked) : null;
-
-  const openId = (list: "normal" | "emergency") =>
-    manual[list] !== undefined ? manual[list] : list === "normal" ? current?.id ?? null : null;
+  // Keeps the next line in view; a phase's first line shows the phase's top
+  const scroller = useRef<HTMLDivElement>(null);
+  const nextRow = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (!shown || !scroller.current) return;
+    if (nextId === itemIds(shown)[0]) scroller.current.scrollTo({ top: 0 });
+    else nextRow.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [shown, nextId, tab]);
 
   const tabs: { id: Tab; label: string }[] = [
     { id: "normal", label: "Normaali" },
     { id: "emergency", label: "Hätä" },
     { id: "reference", label: "Nopeudet" },
   ];
+
+  const allDone = list === "normal" && !current;
+  const showDock = tab !== "reference" && !jumping && shown !== null;
 
   return (
     <div className={`fixed inset-0 z-[60] flex flex-col font-finlandica ${t.page}`}>
@@ -201,7 +231,7 @@ export default function ChecklistApp({ checklist }: { checklist: Checklist }) {
               aria-current={tab === id ? "page" : undefined}
               onClick={() => {
                 setTab(id);
-                setConfirmReset(false);
+                setJumping(false);
               }}
               className={`flex-1 min-h-12 rounded-lg font-semibold ${
                 id === "emergency"
@@ -217,9 +247,24 @@ export default function ChecklistApp({ checklist }: { checklist: Checklist }) {
             </button>
           ))}
         </nav>
+        {tab !== "reference" && (
+          <div
+            role="progressbar"
+            aria-label="Tehty"
+            aria-valuemin={0}
+            aria-valuemax={progress.total}
+            aria-valuenow={progress.done}
+            className="h-1.5 bg-black/25"
+          >
+            <div
+              className={`h-full transition-[width] ${tab === "emergency" ? "bg-sred" : "bg-sbluel"}`}
+              style={{ width: `${progress.total ? (progress.done / progress.total) * 100 : 0}%` }}
+            />
+          </div>
+        )}
       </header>
 
-      <div className="flex-1 overflow-y-auto overscroll-contain px-3 py-3 pb-10">
+      <div ref={scroller} className="flex-1 overflow-y-auto overscroll-contain px-3 py-3">
         <div className="max-w-2xl mx-auto space-y-3">
           {tab === "reference" ? (
             <>
@@ -239,157 +284,318 @@ export default function ChecklistApp({ checklist }: { checklist: Checklist }) {
                       </div>
                     ))}
                   </dl>
-                  {table.note && <p className={`px-4 py-3 text-sm border-t ${t.divider} ${t.muted}`}>{table.note}</p>}
+                  {table.note && (
+                    <p className={`px-4 py-3 text-sm border-t ${t.divider} ${t.muted}`}>{table.note}</p>
+                  )}
                 </section>
               ))}
             </>
+          ) : jumping || (!shown && !allDone) ? (
+            <PhaseList
+              phases={phases}
+              checked={checked}
+              emergency={list === "emergency"}
+              currentId={list === "normal" ? current?.id : undefined}
+              theme={t}
+              onPick={(id) => choose(id)}
+              onReset={() => {
+                update(clearedPhases(checked, phases));
+                setChosen((c) => ({ ...c, [list]: list === "normal" ? undefined : null }));
+                setJumping(false);
+              }}
+              onClose={shown || allDone ? () => setJumping(false) : undefined}
+            />
+          ) : allDone ? (
+            <div className="pt-6 space-y-4 text-center">
+              <p role="status" className="rounded-lg bg-sbluel-dark text-swhite px-4 py-5 text-xl font-bold">
+                ✓ Kaikki kohdat tehty
+              </p>
+              <ResetButton
+                label="Aloita alusta"
+                theme={t}
+                onReset={() => {
+                  update(clearedPhases(checked, phases));
+                  setChosen((c) => ({ ...c, normal: undefined }));
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => setJumping(true)}
+                className={`block w-full min-h-12 rounded-lg ${t.button}`}
+              >
+                Kaikki vaiheet
+              </button>
+            </div>
           ) : (
-            <>
-              <div className={`flex items-center gap-3 text-sm ${t.muted}`}>
-                <span>
-                  {progress.done} / {progress.total}
-                </span>
-                <div
-                  role="progressbar"
-                  aria-label="Tehty"
-                  aria-valuemin={0}
-                  aria-valuemax={progress.total}
-                  aria-valuenow={progress.done}
-                  className="flex-1 h-2 rounded-full bg-black/20 overflow-hidden"
-                >
-                  <div
-                    className={`h-full ${tab === "emergency" ? "bg-sred" : "bg-sbluel"}`}
-                    style={{ width: `${progress.total ? (progress.done / progress.total) * 100 : 0}%` }}
-                  />
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (!confirmReset) return setConfirmReset(true);
-                    update(clearedPhases(checked, phases));
-                    setManual((m) => ({ ...m, [tab]: undefined }));
-                    setConfirmReset(false);
-                  }}
-                  className={`min-h-11 px-3 rounded-lg ${
-                    confirmReset ? "bg-sred-dark text-swhite font-semibold" : t.button
-                  }`}
-                >
-                  {confirmReset ? "Vahvista nollaus" : "Nollaa"}
-                </button>
-              </div>
-
-              {tab === "normal" && !current && (
-                <p role="status" className="rounded-lg bg-sbluel-dark text-swhite px-4 py-3 font-semibold">
-                  Kaikki kohdat tehty.
-                </p>
-              )}
-
-              {phases.map((phase) => (
-                <PhaseCard
-                  key={phase.id}
-                  phase={phase}
-                  list={tab as "normal" | "emergency"}
-                  checked={checked}
-                  open={openId(tab as "normal" | "emergency") === phase.id}
-                  theme={t}
-                  onHeader={onHeader}
-                  onToggle={onToggle}
-                />
-              ))}
-            </>
+            shown && (
+              <PhaseView
+                phase={shown}
+                index={shownIndex}
+                count={phases.length}
+                emergency={list === "emergency"}
+                checked={checked}
+                nextId={nextId}
+                nextRow={nextRow}
+                theme={t}
+                onToggle={(id) => toggle(shown, id)}
+                onPrev={() => choose(phases[shownIndex - 1]?.id)}
+                onNext={() => choose(phases[shownIndex + 1]?.id)}
+                onJump={() => setJumping(true)}
+              />
+            )
           )}
 
-          <p className={`pt-2 text-xs ${t.muted}`}>
+          <p className={`pt-2 pb-2 text-xs ${t.muted}`}>
             {checklist.statusText}. {checklist.source}
           </p>
         </div>
       </div>
+
+      {showDock && shown && (
+        <div className={`shrink-0 border-t px-3 pt-2 pb-3 ${t.dock}`}>
+          <div className="max-w-2xl mx-auto flex gap-2">
+            <button
+              type="button"
+              aria-label="Kumoa edellinen"
+              disabled={!undoId}
+              onClick={() => undoId && toggle(shown, undoId)}
+              className={`shrink-0 w-16 min-h-16 rounded-xl text-2xl disabled:opacity-30 ${t.button}`}
+            >
+              ↶
+            </button>
+            {nextId ? (
+              <button
+                type="button"
+                aria-label={`Kuittaa seuraava: ${itemText(shown, nextId)}`}
+                onClick={() => toggle(shown, nextId)}
+                className={`flex-1 min-h-16 rounded-xl px-4 flex items-center justify-between gap-3 text-left text-swhite active:brightness-90 ${
+                  list === "emergency" ? "bg-sred-dark" : "bg-sblue"
+                }`}
+              >
+                <span className="text-lg font-semibold">✓ {itemText(shown, nextId)}</span>
+                <span className="text-lg font-bold text-right">{responseText(shown, nextId)}</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => (list === "emergency" ? choose(null) : choose(undefined))}
+                className="flex-1 min-h-16 rounded-xl px-4 bg-sbluel-dark text-swhite text-lg font-bold"
+              >
+                {list === "emergency" ? "✓ Valmis – takaisin hätätilanteisiin" : "✓ Valmis – seuraava vaihe"}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
-function PhaseCard({
-  phase,
-  list,
+function itemAt(phase: ChecklistPhase, id: string) {
+  const entry = phase.entries[Number(id.split(":")[1])];
+  return entry && isItem(entry) ? entry : null;
+}
+const itemText = (phase: ChecklistPhase, id: string) => itemAt(phase, id)?.item ?? "";
+const responseText = (phase: ChecklistPhase, id: string) => itemAt(phase, id)?.response ?? "";
+
+// A button that needs a second tap, so one slip doesn't wipe the ticks
+function ResetButton({ label, theme: t, onReset }: { label: string; theme: Styles; onReset: () => void }) {
+  const [confirm, setConfirm] = useState(false);
+  return (
+    <button
+      type="button"
+      onClick={() => (confirm ? onReset() : setConfirm(true))}
+      className={`block w-full min-h-12 rounded-lg ${
+        confirm ? "bg-sred-dark text-swhite font-semibold" : t.button
+      }`}
+    >
+      {confirm ? "Vahvista nollaus" : label}
+    </button>
+  );
+}
+
+// All phases in a list, to pick one: the emergencies, or a jump in the normal list
+function PhaseList({
+  phases,
   checked,
-  open,
+  emergency,
+  currentId,
   theme: t,
-  onHeader,
+  onPick,
+  onReset,
+  onClose,
+}: {
+  phases: ChecklistPhase[];
+  checked: ReadonlySet<string>;
+  emergency: boolean;
+  currentId?: string;
+  theme: Styles;
+  onPick: (id: string) => void;
+  onReset: () => void;
+  onClose?: () => void;
+}) {
+  return (
+    <div className="space-y-2">
+      <div className="flex gap-2">
+        <h2 className="flex-1 self-center font-bold">
+          {emergency ? "Valitse hätätilanne" : "Kaikki vaiheet"}
+        </h2>
+        {onClose && (
+          <button type="button" onClick={onClose} className={`min-h-11 px-4 rounded-lg ${t.button}`}>
+            Sulje
+          </button>
+        )}
+      </div>
+      <ul className="space-y-2">
+        {phases.map((phase) => {
+          const { done, total, complete } = phaseProgress(phase, checked);
+          return (
+            <li key={phase.id}>
+              <button
+                type="button"
+                onClick={() => onPick(phase.id)}
+                className={`w-full min-h-14 px-4 rounded-lg flex items-center justify-between gap-3 text-left font-bold tracking-wide text-swhite ${
+                  emergency ? "bg-sred-dark" : complete ? "bg-sblue/60" : "bg-sblue"
+                } ${phase.id === currentId ? "ring-2 ring-offset-2 ring-sbluel ring-offset-transparent" : ""}`}
+              >
+                <span>{phase.title}</span>
+                <span className="shrink-0 text-sm font-semibold" aria-label={`${done} / ${total}`}>
+                  {complete ? "✓" : `${done}/${total}`}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <ResetButton label="Nollaa tämä lista" theme={t} onReset={onReset} />
+    </div>
+  );
+}
+
+function PhaseView({
+  phase,
+  index,
+  count,
+  emergency,
+  checked,
+  nextId,
+  nextRow,
+  theme: t,
   onToggle,
+  onPrev,
+  onNext,
+  onJump,
 }: {
   phase: ChecklistPhase;
-  list: "normal" | "emergency";
+  index: number;
+  count: number;
+  emergency: boolean;
   checked: ReadonlySet<string>;
-  open: boolean;
-  theme: (typeof themes)[Theme];
-  onHeader: (list: "normal" | "emergency", phaseId: string, isOpen: boolean) => void;
-  onToggle: (list: "normal" | "emergency", phase: ChecklistPhase, id: string) => void;
+  nextId: string | null;
+  nextRow: React.RefObject<HTMLLIElement | null>;
+  theme: Styles;
+  onToggle: (id: string) => void;
+  onPrev: () => void;
+  onNext: () => void;
+  onJump: () => void;
 }) {
   const { done, total, complete } = phaseProgress(phase, checked);
-  const next = nextItemId(phase, checked);
-  const emergency = list === "emergency";
+  const nav = `shrink-0 w-14 min-h-14 rounded-lg text-2xl text-swhite disabled:opacity-30 ${
+    emergency ? "bg-sred-dark" : "bg-sblue"
+  }`;
 
   return (
-    <section className={`rounded-lg border overflow-hidden ${t.card}`}>
-      <h2>
-        <button
-          type="button"
-          aria-expanded={open}
-          onClick={() => onHeader(list, phase.id, open)}
-          className={`w-full min-h-14 px-4 flex items-center justify-between gap-3 text-left font-bold tracking-wide text-swhite ${
-            emergency ? "bg-sred-dark" : "bg-sblue"
-          }`}
-        >
-          <span>{phase.title}</span>
-          <span className="shrink-0 text-sm font-semibold" aria-label={`${done} / ${total}`}>
-            {complete ? "✓" : `${done}/${total}`}
-          </span>
-        </button>
-      </h2>
-      {open && (
-        <ul>
-          {phase.entries.map((entry, index) => {
-            if (!isItem(entry)) {
-              const label = "divider" in entry ? entry.divider : entry.heading;
-              return (
-                <li
-                  key={index}
-                  className={`px-4 py-2 border-t text-center font-bold ${t.divider} ${
-                    "divider" in entry ? "tracking-widest" : "text-left"
-                  }`}
-                >
-                  {"divider" in entry ? `— ${label} —` : label}
-                </li>
-              );
-            }
-            const id = `${phase.id}:${index}`;
-            const on = checked.has(id);
+    <section className="space-y-3">
+      <div className="flex gap-2">
+        {!emergency && (
+          <button type="button" aria-label="Edellinen vaihe" disabled={index === 0} onClick={onPrev} className={nav}>
+            ‹
+          </button>
+        )}
+        <h2 className="flex-1 min-w-0">
+          <button
+            type="button"
+            onClick={onJump}
+            aria-label={`${phase.title}, ${emergency ? "kaikki hätätilanteet" : "kaikki vaiheet"}`}
+            className={`w-full min-h-14 px-3 rounded-lg text-swhite text-center font-bold tracking-wide ${
+              emergency ? "bg-sred-dark" : "bg-sblue"
+            }`}
+          >
+            <span className="block truncate">{phase.title}</span>
+            <span className="block text-xs font-semibold opacity-90">
+              {emergency ? "" : `${index + 1}/${count} · `}
+              {complete ? "✓ valmis" : `${done}/${total}`} · valitse ▾
+            </span>
+          </button>
+        </h2>
+        {!emergency && (
+          <button
+            type="button"
+            aria-label="Seuraava vaihe"
+            disabled={index === count - 1}
+            onClick={onNext}
+            className={nav}
+          >
+            ›
+          </button>
+        )}
+      </div>
+
+      <ul className={`rounded-lg border overflow-hidden ${t.card}`}>
+        {phase.entries.map((entry, i) => {
+          if (!isItem(entry)) {
+            const isDivider = "divider" in entry;
             return (
-              <li key={index} className={`border-t ${t.divider}`}>
-                <button
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => onToggle(list, phase, id)}
-                  className={`w-full min-h-14 px-4 py-2 flex items-center gap-3 text-left ${
-                    id === next ? (emergency ? "ring-2 ring-inset ring-sred" : "ring-2 ring-inset ring-sbluel") : ""
-                  } ${on ? t.done : ""}`}
-                >
-                  <span
-                    aria-hidden="true"
-                    className={`shrink-0 size-7 rounded-md border-2 flex items-center justify-center text-lg leading-none ${
-                      on ? "bg-success-green border-success-green text-black" : "border-current opacity-60"
-                    }`}
-                  >
-                    {on ? "✓" : ""}
-                  </span>
-                  <span className={`flex-1 ${on ? "line-through" : ""}`}>{entry.item}</span>
-                  <span className="font-bold text-right max-w-[45%]">{entry.response}</span>
-                </button>
+              <li
+                key={i}
+                className={`px-4 py-2 border-t first:border-t-0 font-bold ${t.divider} ${
+                  isDivider ? "text-center tracking-widest" : ""
+                }`}
+              >
+                {isDivider ? `— ${entry.divider} —` : entry.heading}
               </li>
             );
-          })}
-        </ul>
-      )}
+          }
+          const id = `${phase.id}:${i}`;
+          const on = checked.has(id);
+          const isNext = id === nextId;
+          return (
+            <li
+              key={i}
+              ref={isNext ? nextRow : undefined}
+              className={`border-t first:border-t-0 ${t.divider}`}
+            >
+              <button
+                type="button"
+                aria-pressed={on}
+                onClick={() => onToggle(id)}
+                className={`w-full px-4 flex items-center gap-3 text-left ${
+                  on ? `min-h-11 py-1 text-base ${t.done}` : "min-h-16 py-2 text-lg"
+                } ${
+                  isNext
+                    ? emergency
+                      ? "ring-4 ring-inset ring-sred font-semibold"
+                      : "ring-4 ring-inset ring-sbluel font-semibold"
+                    : ""
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`shrink-0 rounded-md border-2 flex items-center justify-center leading-none ${
+                    on
+                      ? "size-6 text-base bg-success-green border-success-green text-black"
+                      : "size-8 text-xl border-current opacity-60"
+                  }`}
+                >
+                  {on ? "✓" : ""}
+                </span>
+                <span className={`flex-1 ${on ? "line-through" : ""}`}>{entry.item}</span>
+                <span className="font-bold text-right max-w-[45%]">{entry.response}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }
