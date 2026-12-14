@@ -57,7 +57,7 @@ services:
       - traefik.http.services.loki.loadbalancer.server.port=3100
 
   grafana:
-    image: grafana/grafana:12.4.16-ubuntu
+    image: grafana/grafana:12.4.17-ubuntu
     container_name: ${NAME_PREFIX}-grafana
     volumes:
       - ${MONITORING_DATA_DIR:-/home/salko/monitoring}/grafana-data:/var/lib/grafana
@@ -125,7 +125,7 @@ services:
   # Prometheus asks (monitoring/blackbox/blackbox.yml): is the site up, how
   # fast, when its certificate expires
   blackbox-exporter:
-    image: prom/blackbox-exporter:v0.29.1
+    image: prom/blackbox-exporter:v0.30.0
     container_name: ${NAME_PREFIX}-blackbox-exporter
     command:
       - "--config.file=/etc/blackbox/blackbox.yml"
