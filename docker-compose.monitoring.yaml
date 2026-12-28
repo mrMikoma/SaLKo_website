@@ -57,7 +57,7 @@ services:
       - traefik.http.services.loki.loadbalancer.server.port=3100
 
   grafana:
-    image: grafana/grafana:12.4.17-ubuntu
+    image: grafana/grafana:12.4.18-ubuntu
     container_name: ${NAME_PREFIX}-grafana
     volumes:
       - ${MONITORING_DATA_DIR:-/home/salko/monitoring}/grafana-data:/var/lib/grafana

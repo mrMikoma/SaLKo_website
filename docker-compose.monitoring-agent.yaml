@@ -65,7 +65,7 @@ services:
       - traefik.http.services.nodeexporter.loadbalancer.server.port=9100
 
   cadvisor:
-    image: ghcr.io/google/cadvisor:v0.61.1
+    image: ghcr.io/google/cadvisor:v0.62.0
     container_name: ${NAME_PREFIX}-cadvisor
     privileged: true
     devices:
