@@ -1,11 +1,11 @@
 {
-  "source": "kerhon historiikki ”SaLKo historiaa”, versio 26.11.2026. Kuvaajat ja kuvien lähteet on mainittu kuvateksteissä",
+  "source": "kerhon historiikki ”SaLKo historiaa”, versio joulukuu 2026. Kuvaajat ja kuvien lähteet on mainittu kuvateksteissä",
   "intro": "Savonlinnassa on lennetty vuodesta 1938, jolloin perustettiin Savonlinnan purjelentokerho. Savonlinnan Lentokerho ry perustettiin 1.2.1962, ja vuodesta 1973 kerhon koti on ollut Savonlinnan lentoasema.",
   "milestones": [
     {
       "year": "1938",
       "title": "Savonlinnan purjelentokerho",
-      "description": "Savonlinnassa rakennetulla Grunau 9 -alkeiskoulukoneella lennettiin Saimaan jäältä autohinauksella, kunnes talvisota keskeytti toiminnan."
+      "description": "Savonlinnassa rakennetulla Grunau 9 -alkeisliitokoneella lennettiin Saimaan jäältä autohinauksella, kunnes talvisota keskeytti toiminnan."
     },
     {
       "year": "1946",
@@ -86,10 +86,34 @@
           "text": "Savonlinnassa lentämistä harrastettiin kahdesti enemmän tai vähemmän järjestäytyneessä muodossa ennen Savonlinnan Lentokerho ry:n perustamista 1.2.1962."
         },
         {
-          "text": "Ensimmäinen kerta ajoittui vuoteen 1938, jolloin perustettiin Savonlinnan purjelentokerho. Yhdistyksen perustajajäseniin kuului seudulla tunnettu yritysjohtaja A. J. Viljakainen. Kalustona oli Saksassa suunniteltu alkeiskoulukone Grunau 9, joka oli rakennettu Savonlinnassa. Hinaukset suoritettiin autohinauksella, ja lentopaikkana toimi Saimaan jää. Talvisota keskeytti savonlinnalaisen ilmailuharrastuksen kehityksen tältä erää."
+          "text": "Ensimmäinen kerta ajoittui vuoteen 1938, jolloin perustettiin Savonlinnan purjelentokerho. Yhdistyksen perustajajäseniin kuului seudulla tunnettu yritysjohtaja A. J. Viljakainen. Kalustona oli Saksassa suunniteltu alkeisliitokone Grunau 9, joka oli rakennettu Savonlinnassa. Hinaukset suoritettiin autohinauksella, ja lentopaikkana toimi Saimaan jää. Talvisota keskeytti savonlinnalaisen ilmailuharrastuksen kehityksen tältä erää."
+        },
+        {
+          "link": {
+            "href": "/files/savonlinnan purjelentokerho lehtileike.pdf",
+            "text": "Lehtileike: Savonlinnan purjelentokerho (pdf)"
+          }
         },
         {
           "text": "Vuonna 1946, maailmantilanteen hieman rauhoituttua, Savonlinnassa yritettiin käynnistää ilmailuharrastusta uudelleen. Tällä kertaa yhdistyksen nimenä oli Savonlinnan ilmailukerho. Lentämistä harrastettiin jälleen järven jäältä, tällä kertaa Pullinlahdella. Kalustona oli suomalaisvalmisteinen Harakka II -alkeisliitokone, jonka tunnus oli H-37. Savonlinnan ilmailukerhon toiminta päättyi sodanjälkeisille vuosille tyypilliseen rahapulaan ja harrastajaporukan hajoamiseen."
+        },
+        {
+          "figures": [
+            {
+              "src": "/images/historia/1947-grunau-9-haislahti.jpg",
+              "width": 1600,
+              "height": 1092,
+              "alt": "Mustavalkoinen kuva: joukko miehiä siirtää liitokonetta lumisella jäällä, taustalla rannan rakennuksia.",
+              "caption": "Grunau 9 -alkeisliitokonetta siirretään lähtöpaikalle Haislahden jäällä 1947. Kuva: Heikki Sironen."
+            },
+            {
+              "src": "/images/historia/1947-grunau-9-kaputti.jpg",
+              "width": 1600,
+              "height": 1091,
+              "alt": "Mustavalkoinen kuva: rikkoutunut liitokone lumisella jäällä.",
+              "caption": "Alkeisliitokoneen Schneider Grunau 9, G-33, kaputti Pullinlahden jäällä 1947. Kuva: Heikki Sironen."
+            }
+          ]
         },
         {
           "text": "Syksyllä 1961 Heikki Karjalaisen ja Matti Koposen aloitteesta kokoontui joukko ilmailusta kiinnostuneita Kuutin kahvilaan keskustelemaan purjelentokoneen hankinnasta. Mukana oli myös syksyllä Savonlinnaan muuttanut Pekka Laine. Kolmikon ilmailutaustat olivat eri puolilta Suomea: Heikki Karjalaisen Savonlinnasta, Matti Koposen Joensuusta ja Pekka Laineen Jyväskylästä. Kokoontumisen tuloksena perustettiin Savonlinnan Lentokerho ry, tuttavallisemmin SaLKo."
@@ -99,6 +123,12 @@
         },
         {
           "text": "Savonlinnan lennokkiharrastuksen ja SaLKon alkuvaiheista kannattaa lukea lisää Ossi Kilpeläisen kirjoittamasta Lennokkikerhon historiikista."
+        },
+        {
+          "link": {
+            "href": "/kerho/historiaa/lennokkikerho",
+            "text": "Savonlinnan lennokkitoiminnan historiaa"
+          }
         }
       ]
     },
@@ -306,7 +336,10 @@
           ]
         },
         {
-          "text": "Vuonna 2003 kerho osti Punkaharjun Ilmailukerholta sen L-13 Blanik -koneen, rekisteritunnukseltaan OH-514. Blanik oli tätä ennen ollut Punkaharjun ja Savonlinnan kerhojen yhteisessä käytössä."
+          "text": "Vuonna 2003 kerho osti Punkaharjun Ilmailukerholta L-13 Blanikin, rekisteritunnukseltaan OH-514. Blanik oli tätä ennen ollut Punkaharjun ja Savonlinnan kerhojen yhteisessä käytössä. Alun perin PuIK hankki OH-514:n vuonna 1977 uutena korvaamaan Immolassa keskeytyneessä vintturistartissa lunastuskuntoon vaurioituneen L-13 Blanikin, OH-434:n. Vuonna 2010 EASA asetti konetyypille lentokiellon siipisalon väsymismurtuman vuoksi."
+        },
+        {
+          "text": "Lentokelpoisuuden palauttaminen vaati kalliita rakennevahvistuksia ja tarkastuksia, minkä takia päädyttiin koneen myyntiin Valkovenäjälle lokakuussa 2011. Blanikille käytiin etsimään korvaajaa hyvissä ajoin, ja sopivasti loppuvuodesta 2009 tuli Pieksämäellä myyntiin SZD-50-3 Puchacz, rekisteritunnukseltaan OH-816. Koneesta hierottiin kauppoja pitkin talvea, ja lopulta toukokuussa 2010 kone noudettiin Savonlinnan Vihannestukun kuorma-autolla Savonlinnaan."
         },
         {
           "figures": [
@@ -320,7 +353,7 @@
           ]
         },
         {
-          "text": "Blanik myytiin lokakuussa 2011 Valkovenäjälle, Pieksämäeltä keväällä 2010 hankitun SZD-50-3 Puchacz -koneen, rekisteritunnukseltaan OH-816, korvattua sen koulutuskäytössä. Blanikin lisäksi Savonlinnan Lentokerhon ja Punkaharjun Ilmailukerhon yhteiskäytössä oli PIK-16c Vasama, OH-303. PuIK myi koneen 1990-luvun alussa Jämille, missä se tuhoutui 27.3.2009 lento-onnettomuudessa törmätessään sähkölinjaan."
+          "text": "Blanikin lisäksi Savonlinnan Lentokerhon ja Punkaharjun Ilmailukerhon yhteiskäytössä oli PIK-16c Vasama, OH-303. PuIK hankki Vasaman Helsingin Ilmailukerholta 1976, ja kone myytiin lopulta vähentyneen käytön takia Jämijärvelle 10.2.1996. Kone tuhoutui myöhemmin törmätessään sähkölinjaan 27.3.2009."
         },
         {
           "figures": [
@@ -332,6 +365,17 @@
               "caption": "PIK-16c Vasamaa, OH-303, ollaan siirtämässä jääkentälle peruskorjauksen jälkeistä koelentoa varten Punkaharjun lentopaikalla. Kuvassa vasemmalta: Esko Eerikäinen (pyrstö), Myllyksen veljeksistä todennäköisesti Timo (siiven kärki), Kalervo Meskanen (siiven tyvi putken oviaukossa), Liisa Meskanen (oven takana) ja tuntematon (Vasaman nokka). Kuvaaja tuntematon."
             }
           ]
+        },
+        {
+          "figures": [
+            {
+              "src": "/images/historia/1989-vasama-ja-blanik-sorvaslahti.jpg",
+              "width": 915,
+              "height": 640,
+              "alt": "Keltainen Vasama-purjekone ankkuroituna lumiselle jäälle, taustalla Blanik ja yleisöä.",
+              "caption": "PuIK:n purjelentokalustoa, PIK-16c Vasama, OH-303, ja L-13 Blanik, OH-514, ilmailutapahtumassa Punkaharjun Sorvaslahden jäälentopaikalla talvella 1989. Kuva: Jukka Honkanen."
+            }
+          ]
         }
       ]
     },
@@ -339,7 +383,7 @@
       "title": "Purjelentokoulutus Savonlinnan lentokentällä",
       "content": [
         {
-          "text": "Purjelentokoulutus Savonlinnan lentokentällä alkoi lainakalustolla vuonna 1974. Kerholla oli silloin vuokralla purjelentokurssia varten Mikkelin Ilmailuyhdistyksen SZD-9bis 1 Bocian, OH-173. Kone noudettiin ”lekohinauksella”, hinauskoneena oli Piper PA-11 Cub Special, ja lentäjänä koneen omistaja Esko Tikka. Esko Tikka omisti myös Länsi-Savo-lehden ja kirjapainon. Bociania lensi Jussi Laine."
+          "text": "Purjelentokoulutus Savonlinnan lentokentällä alkoi lainakalustolla vuonna 1974. Kerholla oli silloin vuokralla purjelentokurssia varten Mikkelin Ilmailuyhdistyksen SZD-9bis 1D Bocian, OH-193. Kone noudettiin ”lekohinauksella”, hinauskoneena oli Piper PA-11 Cub Special, ja lentäjänä koneen omistaja Esko Tikka. Esko Tikka omisti myös Länsi-Savo-lehden ja kirjapainon. Bociania lensi Jussi Laine."
         },
         {
           "text": "Kun Savonlinnaan tarvittiin kurssia varten hinauskone, se löytyi Jyväskylästä: Cessna 175. Kurssin oppilaina olivat muun muassa tuleva SaLKon purjelennon opettaja Markku Varis ja myöhempien aikojen puheenjohtaja Jorma Paavilainen."
@@ -454,7 +498,7 @@
           "text": "SaLKolla ei aluksi ollut tarjota moottorilentokoulutusta. Kerholaiset hakeutuivat koulutukseen henkilökohtaisesti. Seppo Pihlman Joroisista omisti Rallye Club 100 -koulukoneen, ja sillä hän koulutti Savonlinnassa Lehtiniemessä ja Pullinlahden jäällä vuosina 1972–1973."
         },
         {
-          "text": "Moottorilentokoulutus omalla koulutusluvalla alkoi kerhon Piper J3C-65 Cub -koneella 1970-luvun loppupuolella. Kerhon moottorilentokursseilla on koulutettu vuosien saatossa useita kymmeniä moottorilentäjiä. Osa lentäjistä on jatkanut uraansa ammatti-ilmailuun muun muassa lennontiedottajana, ilmavoimissa tai liikenneilmailun parissa. Opettajia kerholla on ollut useita, muun muassa Risto Sihvola, Jussi Halme, Juha ”Tino” Rossi, Jorma Löppönen, Juhani Korpela, Pekka Hiltunen, Ari Koponen, Timo Flink, Rauna Ylinen, Jani Löija ja Marko Lötjönen. Tämänhetkinen opettaja on Tero Kuutti."
+          "text": "Moottorilentokoulutus omalla koulutusluvalla alkoi kerhon Piper J3C-65 Cub -koneella 1970-luvun loppupuolella. Kerhon moottorilentokursseilla on koulutettu vuosien saatossa useita kymmeniä moottorilentäjiä. Osa lentäjistä on jatkanut uraansa ammatti-ilmailuun muun muassa lennontiedottajana, ilmavoimissa tai liikenneilmailun parissa. Opettajia kerholla on ollut useita, muun muassa Risto Sihvola, Jussi Halme, Juha ”Tino” Rossi, Jorma Löppönen, Juhani Korpela, Pekka Hiltunen, Ari Koponen, Timo Flink, Rauna Ylinen, Jani Löija ja Marko Lötjönen."
         },
         {
           "figures": [
@@ -468,7 +512,38 @@
           ]
         },
         {
-          "text": "Vuosien saatossa kerhon jäsenet ovat lentäneet myös Punkaharjun Ilmailukerhon Fournier RF 5 -moottoripurjelentokoneella, jonka rekisteritunnus on OH-386. Koneen moottorin kampikammiosta löytyi halkeama vuoden 2024 vuositarkastuksen yhteydessä. Moottorin peruskorjauksen ja ulkopuolisella teetettyjen huoltotöiden kustannusten takia Savonlinnan Lentokerho osti koneesta puolet vuonna 2026. Moottorin peruskorjaus valmistui alkusyksystä 2026, ja kone palasi lentokäyttöön."
+          "text": "Vuosien saatossa kerhon jäsenet ovat lentäneet myös Punkaharjun Ilmailukerhon Fournier RF 5 -moottoripurjelentokoneella, jonka rekisteritunnus on OH-386. Punkaharjun lentokenttäyhdistyksen saatua 4.12.1984 luvan yleisessä käytössä olevan lentokentän ylläpitoon heräsi kerhossa kiinnostus oman kaksipaikkaisen moottoripurjelentokoneen hankintaan. Mopukurssi alkoi tammikuussa 1985 Punkaharjun Puukoululla, ja sen suoritti kymmenen lentäjää. Lentokoulutus toteutettiin Varkauden Tuulialla ja Immolan Grobilla."
+        },
+        {
+          "text": "Oman koneen etsintä ei aluksi tuottanut tulosta, joten kerho vuokrasi Kuopiosta Fournier RF 5 -moottoripurjelentokoneen, OH-386, lempinimeltään Tuulia 2. Syksyllä 1985 koneesta tehtiin ostotarjous, ja kaupat vahvistettiin 17.11.1985."
+        },
+        {
+          "figures": [
+            {
+              "src": "/images/historia/1987-tuulia-oh-386-punkaharju.jpg",
+              "width": 1280,
+              "height": 622,
+              "alt": "Punavalkoinen OH-386 kentän laidalla, kaksi henkilöä kuomun alla.",
+              "caption": "Purjelento-oppilas Pekka Kosonen lähdössä opettaja Jukka Honkasen kanssa tankkaamaan Tuuliaa Savonlinnaan 24.5.1987."
+            }
+          ]
+        },
+        {
+          "text": "Tuulialle sattui vuosien varrella useita vaurioita. Vuonna 1989 kone vaurioitui kovassa laskussa Punkaharjulla, ja korjauksen jälkeisellä koelennolla moottorihäiriö johti pakkolaskuun Sorvaslahteen. Vuonna 1991 polttoaineen loppuminen aiheutti maastolaskun ja siipivaurion. Vuonna 1999 kone laskeutui laskuteline sisällä Savonlinnan lentokentälle, jolloin potkuri ja rungon kulutuspalat vaurioituivat."
+        },
+        {
+          "text": "Vuonna 2024 vuositarkastuksessa havaittiin moottorin kampikammiossa halkeama. Moottorin peruskorjauksen ja muiden huoltokustannusten vuoksi Savonlinnan Lentokerho hankki koneesta puolet vuonna 2026. Peruskorjaus valmistui alkusyksystä, ja Tuulia palasi lentokäyttöön."
+        },
+        {
+          "figures": [
+            {
+              "src": "/images/historia/1990-tuulia-oh-386-kokoonpano.jpg",
+              "width": 1030,
+              "height": 433,
+              "alt": "Mustavalkoinen kuva: OH-386:n runko ilman siipiä, sen takana kuusi miestä ja ohjaamossa kaksi.",
+              "caption": "Tuulian runko odottaa vauriokorjauksen jälkeistä kokoonpanoa Punkaharjun kerhon hallissa keväällä 1990. Kuvassa vasemmalta Jukka Honkanen, Juha Myllys, Aarne Tynkkynen, Pasi Asikainen, Pertti Asikainen ja Heimo Paakkinen. Etuohjaamossa Jorma Immonen ja takana Timo Myllys. Kuva: PuIK:n 20 vuotta -julkaisu."
+            }
+          ]
         }
       ]
     },
@@ -476,7 +551,7 @@
       "title": "Tilat",
       "content": [
         {
-          "text": "Kerhon ensimmäinen oma halli valmistui vuonna 1978. Se tehtiin talkootyönä. Hallin rakentaminen alkoi, kun kerhon Piper J3C-65 Cub -koneelle piti saada säilytyspaikka. Eristämättömän hallin seinät ja katto ovat peltiverhoiltuja. Lattia on puoliksi betonivalua ja puoliksi asfaltoitu. Kokoa hallilla on 280 neliötä, oviaukon ollessa 17 metriä leveä. Nykyään tässä hallissa säilytetään lähinnä purjekoneita."
+          "text": "Kerhon ensimmäinen oma halli valmistui maaliskuussa 1978. Se tehtiin talkootyönä. Hallin rakentaminen alkoi, kun kerhon Piper J3C-65 Cub -koneelle piti saada säilytyspaikka. Eristämättömän hallin seinät ja katto ovat peltiverhoiltuja. Lattia on puoliksi betonivalua ja puoliksi asfaltoitu. Kokoa hallilla on 280 neliötä, oviaukon ollessa 17 metriä leveä. Nykyään tässä hallissa säilytetään lähinnä purjekoneita."
         },
         {
           "figures": [
@@ -484,8 +559,8 @@
               "src": "/images/historia/1978-ensimmainen-halli-rakenteilla.jpg",
               "width": 1546,
               "height": 1024,
-              "alt": "Mustavalkoinen kuva: rakennustarvikkeita lentoaseman alueella, taustalla lennonjohtotorni.",
-              "caption": "Kerhon ensimmäinen oma halli rakenteilla. Kuva: Jussi Laineen arkistot."
+              "alt": "Mustavalkoinen kuva: hallin betoniperustuksia ja lautapino lumisella rakennustyömaalla, taustalla lennonjohtotorni.",
+              "caption": "Kerhon ensimmäisen hallin perustuksia valmistellaan syksyllä 1977. Kuva: Jussi Laineen arkistot."
             }
           ]
         },
@@ -530,7 +605,7 @@
       "Laverda F.8-L Falco IV, OH-FAA – valmistunut 1964, hankittu 1980, tuhoutui mahalaskussa 6.6.1980",
       "Socata Rallye M.S. 893E, OH-SEE – hankittu 1982, myyty Lappeenrannan Ilmailuyhdistykselle 2025",
       "ASW 15, OH-407 – valmistunut 1971, hankittu 1983, myyty kerhon jäsenelle 1990-luvun alussa",
-      "PIK-16c Vasama, OH-303 – yhteiskäytössä Punkaharjun Ilmailukerhon kanssa, myyty Jämille 1990-luvun alussa",
+      "PIK-16c Vasama, OH-303 – yhteiskäytössä Punkaharjun Ilmailukerhon kanssa, myyty Jämijärvelle 1996",
       "L-13 Blanik, OH-514 – valmistunut 1977, hankittu 2003, myyty Valkovenäjälle 2011"
     ],
     "members": [

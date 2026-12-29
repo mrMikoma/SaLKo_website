@@ -7,6 +7,7 @@ const publicPages = [
   "/kerho/hallit",
   "/kerho/hinnasto",
   "/kerho/historiaa",
+  "/kerho/historiaa/lennokkikerho",
   "/kerho/jasenyys",
   "/kerho/kentta",
   "/kalusto",
@@ -56,11 +57,12 @@ test("the Kerho menu leads to the club's pages", async ({ page }) => {
   for (const [label, path] of [
     ["Hallit", "/kerho/hallit"],
     ["Historiaa", "/kerho/historiaa"],
+    ["Lennokkikerhon historiaa", "/kerho/historiaa/lennokkikerho"],
     ["Tiedotteet", "/tiedotteet"],
   ]) {
     await page.goto("/");
     await page.getByRole("button", { name: "Kerho" }).click();
-    await page.getByRole("menuitem", { name: label }).click();
+    await page.getByRole("menuitem", { name: label, exact: true }).click();
     await expect(page).toHaveURL(path);
   }
 });

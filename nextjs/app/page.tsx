@@ -14,7 +14,7 @@ import JsonLd from "@/components/jsonLd";
 import { clubJsonLd, pageMetadata } from "@/utilities/seo";
 
 export const metadata = pageMetadata({
-  title: "Savonlinnan Lentokerho – lentokoulutusta ja esittelylentoja",
+  title: "Savonlinnan Lentokerho",
   absoluteTitle: true,
   description:
     "Lentokerho Savonlinnan lentoasemalla vuodesta 1962. Lentokoulutusta (PPL, LAPL, purjelento), esittelylentoja ja kuusi kerhokonetta. Tervetuloa lentämään!",

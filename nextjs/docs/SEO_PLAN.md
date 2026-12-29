@@ -52,7 +52,7 @@ Without working analytics and Search Console there is no way to tell whether any
 
   | Path | Title (the template adds " \| SaLKo") | Description |
   |---|---|---|
-  | `/` | Savonlinnan Lentokerho – lentokoulutusta ja esittelylentoja *(full title, no template)* | Lentokerho Savonlinnan lentoasemalla vuodesta 1962. Lentokoulutusta (PPL, LAPL, purjelento), esittelylentoja ja kuusi kerhokonetta. Tervetuloa lentämään! |
+  | `/` | Savonlinnan Lentokerho *(full title, no template)* | Lentokerho Savonlinnan lentoasemalla vuodesta 1962. Lentokoulutusta (PPL, LAPL, purjelento), esittelylentoja ja kuusi kerhokonetta. Tervetuloa lentämään! |
   | `/koulutus` | Lentokoulutus Savonlinnassa – PPL, LAPL, purjelento | Lentolupakirja Savonlinnasta: PPL-, LAPL-, TMG- ja purjelentokoulutus sekä yölento- ja hinauskelpuutukset Savonlinnan lentoasemalla (EFSA). |
   | `/esittelylennot` | Esittelylennot Savonlinnassa – myös lahjaksi | Koe lentäminen Saimaan yllä esittelylennolla Savonlinnan lentoasemalta. Sopii myös lahjaksi: katso hinnat ja varaa lento. |
   | `/kalusto` | Kalusto – kerhon lentokoneet ja purjekoneet | Savonlinnan Lentokerhon kalusto: Cessna 172, Piper Cub, moottoripurjekone Fournier RF-5 ja kolme purjekonetta. Tekniset tiedot ja kuvat. |
@@ -115,7 +115,7 @@ Small sites rank on being the best answer to a local question. These are the sea
 - [ ] **3.1 Thicken thin pages.** `/kerho` has 55 words, `/tiedotteet` 76 and `/kalusto` 113. Each needs a paragraph or two of real text. For `/kalusto`, that is what each plane is used for.
 - [ ] **3.2 FAQ on koulutus and esittelylennot.** Esittelylennot already has questions; extend both with what people actually ask: price, length of training, age limits, the medical, what to bring, weather. Instructors should write or check the answers. Plain HTML; FAQ rich results are limited to government and health sites, so skip `FAQPage` markup.
 - [ ] **3.3 Plane photos and texts.** Four of the six planes have no photo, and OH-386's description is "TBA". One good photo each, with alt text, also becomes the plane page's share image.
-- [ ] **3.4 Publish Historiaa and Hallit** once the review in `GO_LIVE.md` is done. They are the most original content on the site, and Hallit answers a local search no other club page does.
+- [ ] **3.4 Publish the history pages** once the review in `GO_LIVE.md` is done. Hallit was approved in December 2026 and goes live with the next release. They are the most original content on the site, and Hallit answers a local search no other club page does.
 - [ ] **3.5 Bulletins as pages** *(only if the club posts regularly)*. Give each published bulletin its own URL, `/tiedotteet/[id]-[slug]`, with its own title, description and `NewsArticle` JSON-LD. Then bulletins can be shared and found, and the sitemap shows fresh content.
 - [ ] **3.6 English intro-flight page** *(ask the club)*. Summer visitors (the Opera Festival) search in English for things like "sightseeing flight Savonlinna". One English page, linked both ways with `hreflang`, would cover it.
 

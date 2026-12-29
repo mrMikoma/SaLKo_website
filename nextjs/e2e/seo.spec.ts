@@ -2,7 +2,7 @@ import { test, expect } from "./fixtures";
 import planes from "@/data/planes.json";
 
 // What search engines and link previews read (utilities/seo.ts, docs/SEO_PLAN.md).
-// The e2e server shows Historiaa and Hallit (playwright.config.ts), so the
+// The e2e server shows the history pages (playwright.config.ts), so the
 // sitemap lists them too.
 const SITE = "https://savonlinnanlentokerho.fi";
 
@@ -17,6 +17,7 @@ const indexedPages = [
   "/kerho/jasenyys",
   "/kerho/kentta",
   "/kerho/historiaa",
+  "/kerho/historiaa/lennokkikerho",
   "/kerho/hallit",
   "/tiedotteet",
   ...planes.map((plane) => `/kalusto/${plane.registeration}`),

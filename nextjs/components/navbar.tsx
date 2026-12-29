@@ -174,10 +174,18 @@ const Navbar = ({
                           Kotikenttä
                         </Link>
                       </MenuItem>
+                      <MenuItem>
+                        <Link
+                          href="/kerho/hallit"
+                          className="block py-3 px-4 text-swhite hover:bg-sblue/50 hover:text-sbluel transition-all duration-200"
+                        >
+                          Hallit
+                        </Link>
+                      </MenuItem>
                       {/* Waiting for the club's review: greyed out until then */}
                       {[
-                        { href: "/kerho/hallit", label: "Hallit" },
                         { href: "/kerho/historiaa", label: "Historiaa" },
+                        { href: "/kerho/historiaa/lennokkikerho", label: "Lennokkikerhon historiaa" },
                       ].map((page) => (
                         <MenuItem key={page.href}>
                           {pagesInReview ? (

@@ -47,39 +47,80 @@
       {
         "src": "/images/OH-CON/ohcon_4.jpg",
         "alt": "OH-CON rullaamassa jääkiitotiellä."
+      },
+      {
+        "src": "/images/OH-CON/ohcon_talvi_2014.jpg",
+        "alt": "OH-CON lumisella jäällä ilta-auringossa tammikuussa 2014"
+      },
+      {
+        "src": "/images/OH-CON/ohcon_mittaristo_2011.jpg",
+        "alt": "OH-CON:n mittaristo syyskuussa 2011"
       }
     ]
   },
   {
     "registeration": "OH-386",
-    "name": "Fournier RF-5",
+    "name": "Fournier RF 5",
     "nickname": "Tuulia",
     "bookable": true,
-    "description": "TBA",
+    "description": "Ranskalaisen René Fournierin suunnitteleman RF 5 -moottoripurjelentokoneen prototyyppi lensi ensilentonsa 22. tammikuuta 1968. Saksalainen Sportavia-Pützer GmbH & Co. KG aloitti tyypin sarjavalmistuksen loppuvuodesta 1968. Nykyään SaLKon ja PuIK:n yhteisomistama OH-386 valmistui tehtaalta vuonna 1969 sarjanumerolla 5019. Suomen maahantuoja DI Tapio Saalasti risti kaksipaikkaisen, peräkkäin istuttavan mopun tyttärensä mukaan Tuulia 2:ksi.\n\nKoneen runko ja siivet ovat vanerilla päällystettyä puurimakehikkorakennetta, joka on verhoiltu kauttaaltaan kankaalla. Sisäänvedettävä päälaskuteline on yksipyöräinen, ja siinä on mekaaninen rumpujarru. Siivissä on nailonvarrella kiinnitetyt aputelineet ja pyrstössä sivuperäsinohjaukseen yhdistetty kannuspyörä. Tuulian Limbach-moottori perustuu legendaarisen VW Kuplan bokseriin, ja nokalle on ruuvattu Hoffmannin valmistama kiinteälapainen puupotkuri. Koneessa istutaan peräkkäin hävittäjämäisen kuplakuomun alla, joka tarjoaa miltei esteettömän näkyvyyden suuntaan kuin suuntaan.\n\nKone on taloudellinen lentää ja soveltuu hyvin matkalennoille. Vahva rakenne sallii myös rajoitetun taitolennon. Perinteinen pitkäsiipinen kannuspyöräkone opettaa ohjaamaan puhtaasti ja laskeutumaan hallitusti. ”If it looks good, it flies good” – Bill Lear, Neil Armstrong etc.",
     "specs": {
-      "length": "-",
-      "wingspan": "-",
-      "height": "-",
-      "wingArea": "-",
-      "emptyWeight": "-",
-      "maxTakeoffWeight": "-",
-      "engine": "-",
-      "maxSpeedCalm": "-",
-      "maxSpeedGusts": "-",
-      "stallSpeed": "-",
-      "bestGlideRatio": "-",
-      "minSinkRate": "-"
+      "length": "7,6 m",
+      "wingspan": "13,74 m",
+      "height": "1,96 m",
+      "wingArea": "15,12 m²",
+      "aspectRatio": "12,5",
+      "emptyWeight": "460 kg",
+      "maxTakeoffWeight": "650 kg",
+      "engine": "Limbach L 1700, 68 hp / 3600 rpm",
+      "cruiseSpeed": "160 km/h (3200 rpm), kulutus 12 l/h",
+      "maxRange": "~720 km (60 l käytettävissä olevaa polttoainetta ja 30 min reservi)",
+      "maxSpeedCalm": "250 km/h (Vne)",
+      "maxSpeedGusts": "210 km/h (Vno)",
+      "maxManeuverSpeed": "200 km/h (Va)",
+      "maxFlapSpeed": "180 km/h (Vfe)",
+      "landingGearSpeed": "130 km/h (Vlo)",
+      "bestClimbSpeed": "110 km/h (Vy)",
+      "approachSpeed": "110 km/h (Vapp)",
+      "stallSpeed": "~83 km/h (Vs0)",
+      "bestGlideRatio": "~1:20 at 100 km/h",
+      "minSinkRate": "1,35 m/s at 90 km/h",
+      "gLimits": "+6G / -3G"
     },
     "links": [
       {
-        "text": "Fournier RF-5 - Wikipedia",
+        "text": "Wikipedian artikkeli Fournier RF 5:stä (englanniksi)",
         "url": "https://en.wikipedia.org/wiki/Fournier_RF-5"
       }
     ],
     "images": [
       {
-        "src": "/images/OH-386/oh386_1.jpg",
-        "alt": "Fournier RF-5"
+        "src": "/images/OH-386/oh386_punkaharju_2009.jpg",
+        "alt": "Tuulia OH-386 Punkaharjun harjumaiseman yllä kesällä 2009. Kuva: Timo Muhonen"
+      },
+      {
+        "src": "/images/OH-386/oh386_vaahersalo_2009.jpg",
+        "alt": "Tuulia OH-386 Punkaharjun Vaahersalon yllä kesällä 2009. Kuva: Timo Muhonen"
+      },
+      {
+        "src": "/images/OH-386/oh386_savonlinna_2012.jpg",
+        "alt": "Tuulia Savonlinnan lentokentän lähistöllä heinäkuussa 2012. Kuva: Tero Kuutti"
+      },
+      {
+        "src": "/images/OH-386/oh386_lasku_2009.jpg",
+        "alt": "Tuulia laskeutuu Punkaharjun kiitotielle 16 heinäkuussa 2009. Kuva: Tero Kuutti"
+      },
+      {
+        "src": "/images/OH-386/oh386_jami_2010.jpg",
+        "alt": "OH-386 Jämi Fly Inissä heinäkuussa 2010. Taustalla Bilteman Supermarine Spitfire XVI SE-BIR. Kuva: Tero Kuutti"
+      },
+      {
+        "src": "/images/OH-386/oh386_ohjaamo_2010.jpg",
+        "alt": "Tuulian ohjaamo kuvattuna Rantasalmen vanhasta lennonjohtotornista heinäkuussa 2010. Kuva: Tero Kuutti"
+      },
+      {
+        "src": "/images/OH-386/oh386_moottori_2011.jpg",
+        "alt": "OH-386:n Limbach L1700E huollon jälkeen kesäkuussa 2011. Kuva: Tero Kuutti"
       }
     ]
   },
@@ -115,7 +156,16 @@
         "url": "https://en.wikipedia.org/wiki/Piper_J-3_Cub"
       }
     ],
-    "images": []
+    "images": [
+      {
+        "src": "/images/OH-PDX/ohpdx_jaalla_2005.jpg",
+        "alt": "OH-PDX jääkiitotiellä maaliskuussa 2005"
+      },
+      {
+        "src": "/images/OH-PDX/ohpdx_halli_2011.jpg",
+        "alt": "OH-PDX hallissa kunnostuksen alkaessa tammikuussa 2011"
+      }
+    ]
   },
   {
     "registeration": "OH-816",
@@ -157,7 +207,24 @@
         "url": "https://en.wikipedia.org/wiki/PZL_Bielsko_SZD-50_Puchacz"
       }
     ],
-    "images": []
+    "images": [
+      {
+        "src": "/images/OH-816/oh816_jarven_ylla_2014.jpg",
+        "alt": "Puchacz OH-816 järven yllä kesäkuussa 2014"
+      },
+      {
+        "src": "/images/OH-816/oh816_kaarto_2014.jpg",
+        "alt": "Puchacz OH-816 kaartaa järven yllä kesäkuussa 2014"
+      },
+      {
+        "src": "/images/OH-816/oh816_kiitotie_2016.jpg",
+        "alt": "OH-816 Savonlinnan kiitotien reunassa elokuussa 2016"
+      },
+      {
+        "src": "/images/OH-816/oh816_ohjaamo_2016.jpg",
+        "alt": "Näkymä OH-816:n etuohjaamosta toukokuussa 2016"
+      }
+    ]
   },
   {
     "registeration": "OH-829",
@@ -190,7 +257,24 @@
         "url": "https://en.wikipedia.org/wiki/SZD-51_Junior"
       }
     ],
-    "images": []
+    "images": [
+      {
+        "src": "/images/OH-829/oh829_lennolla_2014.jpg",
+        "alt": "Junior OH-829 lennolla kesäkuussa 2014"
+      },
+      {
+        "src": "/images/OH-829/oh829_sivusta_2014.jpg",
+        "alt": "Junior OH-829 sivusta kuvattuna kesäkuussa 2014"
+      },
+      {
+        "src": "/images/OH-829/oh829_kentalla_2014.jpg",
+        "alt": "OH-829 Savonlinnan lentokentällä kesäkuussa 2014"
+      },
+      {
+        "src": "/images/OH-829/oh829_ohjaamo_2016.jpg",
+        "alt": "Näkymä OH-829:n ohjaamosta toukokuussa 2016"
+      }
+    ]
   },
   {
     "registeration": "OH-475",
@@ -231,6 +315,27 @@
         "url": "https://fi.wikipedia.org/wiki/SZD-41_Jantar"
       }
     ],
-    "images": []
+    "images": [
+      {
+        "src": "/images/OH-475/oh475_saimaa_2012.jpg",
+        "alt": "OH-475 keväisen Saimaan yllä huhtikuussa 2012"
+      },
+      {
+        "src": "/images/OH-475/oh475_lennolla_2012.jpg",
+        "alt": "OH-475 lennolla huhtikuussa 2012"
+      },
+      {
+        "src": "/images/OH-475/oh475_hinaus_2012.jpg",
+        "alt": "OH-475 matalalla kiitotien yllä huhtikuussa 2012"
+      },
+      {
+        "src": "/images/OH-475/oh475_kaarto_2012.jpg",
+        "alt": "OH-475 ylhäältä kuvattuna kesäkuussa 2012"
+      },
+      {
+        "src": "/images/OH-475/oh475_kentalla_2012.jpg",
+        "alt": "OH-475 Savonlinnan lentokentällä heinäkuussa 2012"
+      }
+    ]
   }
 ]

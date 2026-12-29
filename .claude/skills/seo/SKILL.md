@@ -7,9 +7,9 @@ The plan and its progress are in `nextjs/docs/SEO_PLAN.md`. Read it first, and t
 
 ## Which pages count
 
-Public, indexable pages: `/`, `/koulutus`, `/esittelylennot`, `/kalusto`, `/kalusto/[planes]` (one per plane in `data/planes.json`), `/kalusto/varauskalenteri`, `/kerho`, `/kerho/hinnasto`, `/kerho/jasenyys`, `/kerho/kentta`, `/tiedotteet` and `/yhteystiedot`.
+Public, indexable pages: `/`, `/koulutus`, `/esittelylennot`, `/kalusto`, `/kalusto/[planes]` (one per plane in `data/planes.json`), `/kalusto/varauskalenteri`, `/kerho`, `/kerho/hallit`, `/kerho/hinnasto`, `/kerho/jasenyys`, `/kerho/kentta`, `/tiedotteet` and `/yhteystiedot`.
 
-- `/kerho/historiaa` and `/kerho/hallit` return 404 in production until the club has reviewed them (`isPagesInReviewEnabled()`, `docs/GO_LIVE.md`). Keep them out of the sitemap until they are published.
+- `/kerho/historiaa` and `/kerho/historiaa/lennokkikerho` return 404 in production until the club has reviewed them (`isPagesInReviewEnabled()`, `docs/GO_LIVE.md`). Keep them out of the sitemap until they are published.
 - `/admin`, `/jasenalue`, `/auth` and `/api` are private. `robots.ts` disallows them; never list them in the sitemap. Pages there need no SEO work beyond a plain `title`.
 - `robots.ts` only allows crawling when `ALLOW_INDEXING=true` (the prod image). The dev site (kehitys.) also sends `X-Robots-Tag: noindex` from Traefik, so the audit reports noindex there. That is expected.
 

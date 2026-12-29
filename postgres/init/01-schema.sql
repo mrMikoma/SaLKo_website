@@ -433,6 +433,7 @@ SELECT * FROM (VALUES
   ('other', NULL, 'Avain yhdistyksen tiloihin', '', 2500, '€', '', 160),
   ('other', NULL, 'Hihamerkki', '', 500, '€', '', 170),
   ('training', 'LAPL', 'LAPL-koulutus', '', 900000, '€', '', 180),
+  ('training', 'LAPL-TMG', 'LAPL-koulutus TMG-luokkakelpuutuksella (RF 5)', 'Sisältää lennot, opettajan palkkion, verkkoteorian ja lääkärintarkastuksen.', 650000, '€', '', 185),
   ('training', 'PPL', 'PPL-koulutus', '', 1300000, '€', '', 190),
   ('training', 'TMG', 'TMG-koulutus', '', NULL, '€', '', 200),
   ('training', 'NF', 'Yölentokelpuutus (NF)', '', NULL, '€', '', 210),
