@@ -32,7 +32,9 @@ An invoice past its due date shows as **Erääntynyt**.
 
 ## What the member gets
 
+- **The PDF** (`utilities/invoicePdf.ts`, made with pdfkit; fonts and logo in `assets/invoice/`) is attached to the email as `lasku-<number>.pdf`, and "Lataa PDF" on the invoice's page downloads the same file. It has everything the page has, with the bank barcode. It is made when sending, not stored. If making it fails, the email isn't sent and shows as failed.
 - **The email** (`utilities/invoiceEmail.ts`), as text and HTML, has:
+  - the sum and the due date first;
   - the lines and the total;
   - the club's account, BIC, reference number and due date;
   - the **virtual barcode** (virtuaaliviivakoodi, version 4), which the member pastes into a bank app;
@@ -40,7 +42,7 @@ An invoice past its due date shows as **Erääntynyt**.
 
   Replies go to `laskutus@`, which the invoice also gives for questions.
 - **`/jasenalue/laskut`** lists a member's own sent invoices. Each one opens as a printable page with the same payment details. Drafts and other members' invoices give a 404.
-- **The bank barcode** (pankkiviivakoodi) is printed under the payment details of the invoice page, for the member's and the admin's view alike (`components/invoices/BankBarcode.tsx`, `utilities/bankBarcode.ts`). It encodes the virtual barcode's 54 digits as Finance Finland's Bank Bar Code Guide specifies: Code 128 set C, a fixed Start C, 27 value pairs, a modulus 103 check character and Stop. It prints 105 × 12 mm, centred, with 20 mm of empty space on both sides and no text directly above or below it. On screen it shrinks to fit, too fine to scan there; printed it is read like any bank form. The email has the digits only, since mail clients don't reliably show drawn images. The member's flight log page links each period's bill to its invoice.
+- **The bank barcode** (pankkiviivakoodi) is printed under the payment details of the invoice page, for the member's and the admin's view alike (`components/invoices/BankBarcode.tsx`, `utilities/bankBarcode.ts`). It encodes the virtual barcode's 54 digits as Finance Finland's Bank Bar Code Guide specifies: Code 128 set C, a fixed Start C, 27 value pairs, a modulus 103 check character and Stop. It prints 105 × 12 mm, centred, with 20 mm of empty space on both sides and no text directly above or below it. On screen it shrinks to fit, too fine to scan there; printed it is read like any bank form. The PDF has it too. The email's text has the digits only, since mail clients don't reliably show drawn images. The member's flight log page links each period's bill to its invoice.
 
 The club's details on the invoice (name, address, business ID, IBAN, BIC) come from `data/contacts.json`, the same as the Yhteystiedot page. The payment term and an optional closing note, for example about late payment, are set on `/admin/laskutus/asetukset`.
 
@@ -61,6 +63,5 @@ The reference number, the barcode and the price-list lines are pure functions in
 
 - **Payments from the bank statement:** matching the reference numbers in the bank's file to mark invoices paid.
 - **Reminders** after the due date.
-- **A PDF attachment** (the page prints to PDF).
 - **Credit notes** for a negative balance.
 - **Equipment fee:** a paid fee invoice could tick the season's equipment fee by itself; for now it's ticked on the settings page.
