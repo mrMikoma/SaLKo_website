@@ -52,7 +52,7 @@ Without working analytics and Search Console there is no way to tell whether any
 
   | Path | Title (the template adds " \| SaLKo") | Description |
   |---|---|---|
-  | `/` | Savonlinnan Lentokerho – lentokoulutusta ja esittelylentoja *(full title, no template)* | Lentokerho Savonlinnan lentoasemalla vuodesta 1962. Lentokoulutusta (PPL, LAPL, purjelento), esittelylentoja ja kuusi kerhokonetta. Tervetuloa lentämään! |
+  | `/` | Savonlinnan Lentokerho *(full title, no template)* | Lentokerho Savonlinnan lentoasemalla vuodesta 1962. Lentokoulutusta (PPL, LAPL, purjelento), esittelylentoja ja kuusi kerhokonetta. Tervetuloa lentämään! |
   | `/koulutus` | Lentokoulutus Savonlinnassa – PPL, LAPL, purjelento | Lentolupakirja Savonlinnasta: PPL-, LAPL-, TMG- ja purjelentokoulutus sekä yölento- ja hinauskelpuutukset Savonlinnan lentoasemalla (EFSA). |
   | `/esittelylennot` | Esittelylennot Savonlinnassa – myös lahjaksi | Koe lentäminen Saimaan yllä esittelylennolla Savonlinnan lentoasemalta. Sopii myös lahjaksi: katso hinnat ja varaa lento. |
   | `/kalusto` | Kalusto – kerhon lentokoneet ja purjekoneet | Savonlinnan Lentokerhon kalusto: Cessna 172, Piper Cub, moottoripurjekone Fournier RF-5 ja kolme purjekonetta. Tekniset tiedot ja kuvat. |
