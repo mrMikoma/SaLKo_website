@@ -188,7 +188,7 @@ test("bills a period: minimum, unbilled flights, closing and payment", async ({ 
   // The member sees the bill
   const member = await browser.newContext({ storageState: accounts.user!.storageState });
   const memberPage = await member.newPage();
-  await memberPage.goto("/jasenalue/lentopaivakirja");
+  await memberPage.goto("/jasenalue/matkapaivakirja");
   const bill = memberPage.locator("summary").filter({ hasText: `Jakso ${period}` });
   await expect(bill).toContainText("217,00 €");
   await expect(bill).toContainText("Maksettu");

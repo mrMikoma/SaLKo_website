@@ -6,7 +6,7 @@ const user = accounts.user;
 test.skip(!user, "no member account: set E2E_USER_* or use a local database");
 test.use({ storageState: user?.storageState });
 
-for (const path of ["/jasenalue/profiili", "/jasenalue/lentopaivakirja"]) {
+for (const path of ["/jasenalue/profiili", "/jasenalue/matkapaivakirja"]) {
   test(`${path} is reachable when logged in`, async ({ page }) => {
     await page.goto(path);
     await expect(page).toHaveURL(path);

@@ -14,8 +14,8 @@ import { getMyBills } from "@/utilities/billingData"
 import Link from "next/link"
 
 export const metadata = {
-  title: "Lentopäiväkirja | SaLKo",
-  description: "Omat lentosi kerhon lentopäiväkirjasta",
+  title: "Matkapäiväkirja | SaLKo",
+  description: "Omat lentosi kerhon matkapäiväkirjasta",
 }
 
 export default async function Page() {
@@ -44,9 +44,9 @@ export default async function Page() {
   return (
     <div className="min-h-screen flex flex-col w-full">
       <PageHero
-        title="Lentopäiväkirja"
-        subtitle="Omat lentosi kerhon lentopäiväkirjasta"
-        breadcrumbs={[{ label: "Jäsenalue", link: false }, "Lentopäiväkirja"]}
+        title="Matkapäiväkirja"
+        subtitle="Omat lentosi kerhon matkapäiväkirjasta"
+        breadcrumbs={[{ label: "Jäsenalue", link: false }, "Matkapäiväkirja"]}
         backgroundImage="punkaharju"
         compact={true}
         showScrollIndicator={false}
@@ -56,7 +56,7 @@ export default async function Page() {
         <div className="max-w-3xl mx-auto -mt-16 space-y-6">
           <div className="flex justify-end">
             <Link
-              href="/jasenalue/lentopaivakirja/uusi"
+              href="/jasenalue/matkapaivakirja/uusi"
               className="min-h-11 inline-flex items-center px-6 rounded-lg bg-sred-dark text-white font-semibold shadow-lg hover:bg-sred-dark/90"
             >
               + Kirjaa lento

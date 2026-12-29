@@ -348,7 +348,7 @@ function parseLikeSheets(value: string | number): SheetValue {
 export class FlightSheetNotConfiguredError extends Error {
   constructor() {
     super(
-      "Lentopäiväkirjan Google-taulukkoa ei ole määritetty (GOOGLE_SERVICE_ACCOUNT_KEY ja FLIGHT_LOG_SPREADSHEET_ID)"
+      "Matkapäiväkirjan Google-taulukkoa ei ole määritetty (GOOGLE_SERVICE_ACCOUNT_KEY ja FLIGHT_LOG_SPREADSHEET_ID)"
     );
   }
 }

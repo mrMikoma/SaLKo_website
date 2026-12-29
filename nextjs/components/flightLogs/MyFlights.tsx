@@ -6,6 +6,17 @@ import {
   formatMonth,
   statusLabel,
 } from "@/utilities/flightFormat";
+import { minutesBetween } from "@/utilities/flightFormInput";
+
+/** "Off-block 10.00 · On-block 10.50 · 0:50", with what the flight has of it */
+const blockTimes = ({ offBlock, onBlock }: MyFlight) =>
+  [
+    offBlock && `Off-block ${offBlock.replace(":", ".")}`,
+    onBlock && `On-block ${onBlock.replace(":", ".")}`,
+    offBlock && onBlock && `yhteensä ${formatMinutes(minutesBetween(offBlock, onBlock))}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
 interface MyFlightsProps {
   flights: MyFlight[];
@@ -21,7 +32,7 @@ const MyFlights = ({ flights }: MyFlightsProps) => {
       <div className="bg-white rounded-xl shadow-lg p-6 text-gray-700 space-y-2">
         <p className="font-semibold text-gray-900">Ei vielä lentoja</p>
         <p>
-          Lennot näkyvät täällä, kun ne on kirjattu kerhon lentopäiväkirjaan ja
+          Lennot näkyvät täällä, kun ne on kirjattu kerhon matkapäiväkirjaan ja
           nimesi on yhdistetty jäsentietoihisi. Ota yhteyttä laskuttajaan, jos
           lentojasi puuttuu.
         </p>
@@ -84,6 +95,11 @@ const MyFlights = ({ flights }: MyFlightsProps) => {
                   <span className="text-right text-xs text-gray-600">
                     {statusLabel(flight.status)}
                   </span>
+                  {(flight.offBlock || flight.onBlock) && (
+                    <span className="col-start-2 col-span-2 text-sm text-gray-600 tabular-nums">
+                      {blockTimes(flight)}
+                    </span>
+                  )}
                   {flight.status?.trim().toLowerCase() === "korjattava" && (
                     <p className="col-span-3 text-sm text-orange-900">
                       Laskuttaja: {flight.statusNote ?? "tarkista lento"}. Kerro korjaus laskuttajalle.

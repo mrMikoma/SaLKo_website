@@ -28,7 +28,7 @@ for (const path of publicPages) {
   });
 }
 
-for (const path of ["/jasenalue/profiili", "/jasenalue/lentopaivakirja", "/admin"]) {
+for (const path of ["/jasenalue/profiili", "/jasenalue/matkapaivakirja", "/admin"]) {
   test(`${path} sends anonymous visitors to the login page`, async ({ page }) => {
     await page.goto(path);
     await expect(page).toHaveURL(`/auth/kirjaudu?paluu=${encodeURIComponent(path)}`);

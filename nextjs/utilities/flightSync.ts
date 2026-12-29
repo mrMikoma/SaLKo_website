@@ -518,7 +518,7 @@ export async function syncFlightSheets(
     log.error("Flight log sync failed", { err: error });
     const message = error
       ? describeSheetError(error, configuredServiceAccount())
-      : "Lentopäiväkirjan synkronointi epäonnistui";
+      : "Matkapäiväkirjan synkronointi epäonnistui";
     if (runId !== null) {
       await client
         .query(

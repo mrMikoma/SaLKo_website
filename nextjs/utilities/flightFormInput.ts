@@ -47,6 +47,39 @@ export function legTimeError(takeoff: string, landing: string): string | null {
   return null;
 }
 
+// Longer than this between the block times and the flight is a typo
+const MAX_TAXI_MINUTES = 3 * 60;
+
+const minutesAfter = (from: string, to: string) =>
+  (clockMinutes(to) - clockMinutes(from) + 24 * 60) % (24 * 60);
+
+/**
+ * What is wrong with a leg's block times, in Finnish, or null when they are
+ * fine. Both are optional. Off-block comes at or before the takeoff and
+ * on-block at or after the landing, also across midnight.
+ */
+export function blockTimeError(leg: {
+  offBlock: string;
+  takeoff: string;
+  landing: string;
+  onBlock: string;
+}): string | null {
+  const off = normalizeClock(leg.offBlock);
+  const on = normalizeClock(leg.onBlock);
+  if ((leg.offBlock.trim() && !off) || (leg.onBlock.trim() && !on)) {
+    return "Anna off-block- ja on-block-aika muodossa 14.05 tai jätä ne tyhjiksi";
+  }
+  const takeoff = normalizeClock(leg.takeoff);
+  const landing = normalizeClock(leg.landing);
+  if (off && takeoff && minutesAfter(off, takeoff) > MAX_TAXI_MINUTES) {
+    return "Tarkista off-block-aika: sen pitää olla ennen lentoonlähtöä";
+  }
+  if (on && landing && minutesAfter(landing, on) > MAX_TAXI_MINUTES) {
+    return "Tarkista on-block-aika: sen pitää olla laskun jälkeen";
+  }
+  return null;
+}
+
 /** Whether a leg lands after midnight: its landing is earlier than its takeoff */
 export function crossesMidnight(takeoff: string, landing: string): boolean {
   const start = normalizeClock(takeoff);

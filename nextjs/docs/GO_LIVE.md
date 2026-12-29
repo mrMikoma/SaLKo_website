@@ -93,7 +93,7 @@ Stage A doesn't depend on B or C and carries security fixes, so it shouldn't wai
 ### Check
 
 - [ ] Historiaa and Lennokkikerhon historiaa are greyed out in the Kerho menu, and `/kerho/historiaa` gives the "page doesn't exist yet" page, until the members' review.
-- [ ] The flight log and billing are hidden: logged in as an admin, the Jäsenalue menu has no Lentopäiväkirja or Laskut, the admin nav has no Lennot, Laskutus, Laskut or Tilastot, and `/jasenalue/lentopaivakirja`, `/admin/lennot`, `/admin/tilastot`, `/admin/laskutus` and `/jasenalue/laskut` give the "page doesn't exist" page.
+- [ ] The flight log and billing are hidden: logged in as an admin, the Jäsenalue menu has no Matkapäiväkirja or Laskut, the admin nav has no Lennot, Laskutus, Laskut or Tilastot, and `/jasenalue/matkapaivakirja`, `/admin/lennot`, `/admin/tilastot`, `/admin/laskutus` and `/jasenalue/laskut` give the "page doesn't exist" page.
 - [ ] savonlinnanlentokerho.fi opens, and the front page shows the latest bulletins. Existing bulletins are published with their original dates.
 - [ ] Logging in works with Google and with a password. Admins reach `/admin`, and roles are as before.
 - [ ] Booking calendar:
@@ -234,7 +234,7 @@ What `dev` holds after stage A, from the code review in October 2026:
 - [ ] On `/admin/lennot`, the sync succeeds, and its "N lentoa" matches `=COUNT(A3:A)` in the sheet, the number of rows with a date. This year's hours are on `/admin/tilastot`: compare them with the Tilastot tab's row for this year. Go through the issues the sync lists, especially rows whose date can't be read.
 - [ ] Pilot names: on `/admin/lennot` under "Lentäjien nimet", match each name with **Yhdistä** to a member, or to **Ei jäsen** for guest pilots and former members. The list is done when it is empty, and at least every name that pays must be decided before billing.
 - [ ] The Tarkistamatta list holds only flights not yet billed.
-- [ ] A member sees Lentopäiväkirja in the menu, logs a flight, and the flight appears in the sheet. If it was a test, undo it right away with "Kumoa viimeisin" on the confirmation: undo works only there, and only while it is the tab's last flight. Later the biller clears it in the sheet.
+- [ ] A member sees Matkapäiväkirja in the menu, logs a flight, and the flight appears in the sheet. If it was a test, undo it right away with "Kumoa viimeisin" on the confirmation: undo works only there, and only while it is the tab's last flight. Later the biller clears it in the sheet.
 - [ ] `/admin/tilastot` agrees with the sheet:
   - set the Tilastot tab's B3 and B4 to 1.1. and 31.12. of the year you compare;
   - compare the totals and the purposes with the Lentotoimintailmoitus tab, and the months with the pivot tab;

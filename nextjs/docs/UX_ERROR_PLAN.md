@@ -34,7 +34,7 @@ Every P0 and P1 finding is also on `main`, so production has it now.
 
 **F6. During an outage, login says the password is wrong.** `authorize()` catches the database error and returns `null`, so the form shows "Virheellinen sähköpostiosoite tai salasana." (*verified*). Members then try other passwords and contact the admin.
 
-**F7. Protected pages send logged-out visitors to the front page.** `proxy.ts` redirects to `/` with no message, and logging in from there lands on `/` again. A bookmark such as `/jasenalue/lentopaivakirja/uusi`, or a session that ended (30 days, or a password change), loses where the member was going (*verified*: 307 to `/`).
+**F7. Protected pages send logged-out visitors to the front page.** `proxy.ts` redirects to `/` with no message, and logging in from there lands on `/` again. A bookmark such as `/jasenalue/matkapaivakirja/uusi`, or a session that ended (30 days, or a password change), loses where the member was going (*verified*: 307 to `/`).
 
 **F8. The navbar login always lands on the front page.** `<Login />` in `navbar.tsx` and `navbarMobile.tsx` has no `redirectTo`, so logging in from `/kerho/hinnasto` or `/kalusto/OH-CON` leaves that page. Only the calendar's `GuestBanner` passes the current page.
 
@@ -42,7 +42,7 @@ Every P0 and P1 finding is also on `main`, so production has it now.
 
 **F10. Without the database, the public price list shows empty tables.** `getPriceList()` returns an empty list when it fails, so `/kerho/hinnasto` shows the section headings over empty tables (*verified*). `/kerho/jasenyys`, `/kerho/hallit`, `/koulutus` and the invoice presets read the same list. A guest can't tell that anything went wrong.
 
-**F11. Slow pages give no feedback.** There is no `loading.tsx` anywhere. `/admin/lennot`, `/admin/laskutus`, `/admin/laskutus/[id]`, `/admin/tilastot` and `/jasenalue/lentopaivakirja` call `ensureFreshSync()`, which syncs the whole Google Sheet before the page renders whenever the copy is over 10 minutes old. With the real sheet, a click can seem to do nothing for seconds.
+**F11. Slow pages give no feedback.** There is no `loading.tsx` anywhere. `/admin/lennot`, `/admin/laskutus`, `/admin/laskutus/[id]`, `/admin/tilastot` and `/jasenalue/matkapaivakirja` call `ensureFreshSync()`, which syncs the whole Google Sheet before the page renders whenever the copy is over 10 minutes old. With the real sheet, a click can seem to do nothing for seconds.
 
 **F12. An ended session is reported as missing rights.** Server actions answer a missing session with "Ei oikeuksia", "Ei oikeuksia laskutukseen", "Kirjaudu sisään" or "Kirjaudu sisään kirjataksesi lentoja". A member whose session ended is told they have no rights, and nothing offers a way to log in again without losing the form.
 

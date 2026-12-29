@@ -60,7 +60,7 @@ const USER_COLUMNS = `
 // switches on later; until then it isn't offered or accepted
 const refuseInactiveRoles = (roles: string[]) =>
   roles.includes(ROLES.TREASURER) && !isFlightLogEnabled()
-    ? "Laskuttaja-rooli otetaan käyttöön lentopäiväkirjan kanssa"
+    ? "Laskuttaja-rooli otetaan käyttöön matkapäiväkirjan kanssa"
     : null;
 
 const isSystemUser = (user: { auth_provider: string; email: string }) =>

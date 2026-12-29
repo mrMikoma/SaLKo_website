@@ -35,7 +35,7 @@ const revalidatePrices = () => {
   }
   revalidatePath("/admin/laskut", "layout");
   revalidatePath("/admin/laskutus", "layout");
-  revalidatePath("/jasenalue/lentopaivakirja/uusi");
+  revalidatePath("/jasenalue/matkapaivakirja/uusi");
 };
 
 async function saving<T>(what: string, work: () => Promise<ActionResult<T>>): Promise<ActionResult<T>> {

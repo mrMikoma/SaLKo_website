@@ -66,7 +66,7 @@ test.describe("admin", () => {
 
   test("the front page says what the flight log needs", async ({ page }) => {
     await page.goto("/admin");
-    const panel = page.locator("section").filter({ has: page.getByRole("heading", { name: "Lentopäiväkirja" }) });
+    const panel = page.locator("section").filter({ has: page.getByRole("heading", { name: "Matkapäiväkirja" }) });
     await expect(panel.getByRole("link", { name: /Tarkistamatta/ })).toBeVisible();
     await expect(panel.getByRole("link", { name: /Esittelylentopäivät 2026/ })).toContainText("1 / 6 käytetty");
     await panel.getByRole("link", { name: /Laskutus/ }).click();

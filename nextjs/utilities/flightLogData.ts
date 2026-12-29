@@ -363,6 +363,9 @@ export async function getMemberOptions(): Promise<MemberOption[]> {
 export interface MyFlight extends SheetFlight {
   // The member's seat: in command, or the second pilot / student
   role: "pic" | "second";
+  // HH:MM, Finnish time, when the flight was logged on the site with them
+  offBlock: string | null;
+  onBlock: string | null;
 }
 
 /** The member's flights, as PIC or as the second pilot, newest first */
@@ -370,8 +373,10 @@ export async function getMyFlights(userId: string): Promise<MyFlight[]> {
   const rowUrl = () => null;
   const response = await connectionPool.query(
     `SELECT ${FLIGHT_COLUMNS}, sc.*,
+            to_char(e.off_block, 'HH24:MI') AS off_block, to_char(e.on_block, 'HH24:MI') AS on_block,
             CASE WHEN f.pic_key = ANY(k.keys) THEN 'pic' ELSE 'second' END AS role
      ${FLIGHT_JOINS} ${STATUS_CHANGE}
+     LEFT JOIN flight_log_web_entries e ON e.id = f.id
      CROSS JOIN (
        SELECT array_agg(name_key) AS keys FROM pilot_aliases WHERE user_id = $1
      ) k
@@ -383,6 +388,8 @@ export async function getMyFlights(userId: string): Promise<MyFlight[]> {
   return response.rows.map((row) => ({
     ...toFlight(row, rowUrl),
     role: row.role as MyFlight["role"],
+    offBlock: (row.off_block as string) ?? null,
+    onBlock: (row.on_block as string) ?? null,
   }));
 }
 
