@@ -53,7 +53,7 @@ To check a message: open it in Gmail, then **⋮ → Show original**. SPF, DKIM 
    - Replies go to `laskutus@` or `info@`, but bounces (an address that doesn't exist, a full mailbox) and people who ignore Reply-To land in this inbox.
 
 Two things to know:
-- **Changing the account's password cancels the website's permission.** Google does this for every token with Gmail access. Sending then fails with "lupa ei enää kelpaa"; authorise again (step 4) and update the secret.
+- **Changing the account's password cancels the website's permission.** Google does this for every token with Gmail access. Sending then fails with "lupa ei enää kelpaa"; authorise again (step 4) and update the token in Bitwarden (step 5).
 - A Workspace account sends at most 2,000 messages a day, far more than the club needs.
 
 ## 3. Google Cloud: the OAuth client
@@ -75,13 +75,13 @@ bun run mail:authorize posti@savonlinnanlentokerho.fi
 1. Open the link it prints.
 2. Sign in as the club's mail account and allow sending.
 
-The script checks that the right account signed in, then prints the **refresh token**. Paste it straight into the GitHub secrets (step 5), and don't keep it anywhere else. Locally, mail stays off, so `.env` doesn't need it.
+The script checks that the right account signed in, then prints the **refresh token**. Paste it straight into Bitwarden (step 5), and don't keep it anywhere else. Locally, mail stays off, so `.env` doesn't need it.
 
 ## 5. Secrets
 
-In GitHub, go to Settings → Environments, and add these to **development**:
+The values are in Bitwarden Secrets Manager, never in GitHub secrets. **salko-dev** has these:
 
-| Secret | Value |
+| Name | Value |
 |---|---|
 | `MAIL_FROM` | the club's mail account, e.g. `posti@savonlinnanlentokerho.fi` |
 | `MAIL_REFRESH_TOKEN` | the token from step 4 |
@@ -89,11 +89,12 @@ In GitHub, go to Settings → Environments, and add these to **development**:
 | `MAIL_GMAIL_CLIENT_SECRET` | its secret |
 | `MAIL_REDIRECT_TO` | where kehitys sends all its mail, e.g. your own address |
 
-`deploy-app-dev.yaml` writes them into the app's env with `MAIL_MODE=redirect`. Without `MAIL_REDIRECT_TO`, mail stays off on kehitys.
+`deploy-app-dev.yaml` reads them by their ids and writes them into the app's env with `MAIL_MODE=redirect`. To change one, edit its value in Bitwarden (the id stays) and run **Deploy dev branch** again.
 
 For **production**:
-1. Add the first four secrets to the production environment.
-2. Write them into `deploy-app-prod.yaml` together with `MAIL_MODE=send`, in the PR that takes billing live.
+1. Make an OAuth client in the production project (step 3) and authorise the account with it (step 4).
+2. Add the first four to **salko-prod**.
+3. Put their ids in the Bitwarden step of `deploy-app-prod.yaml` and remove the empty `MAIL_*` lines there, in the PR that takes billing live. The production variable `MAIL_MODE=send` turns mail on.
 
 ## 6. Test
 
@@ -114,10 +115,10 @@ An admin can send a published bulletin from `/admin/bulletins` ("Lähetä sähk�
 
 | Message on the site | Fix |
 |---|---|
-| lupa ei enää kelpaa | The password changed, or the permission was removed. Authorise again (step 4) and update the secret. |
+| lupa ei enää kelpaa | The password changed, or the permission was removed. Authorise again (step 4) and update the token in Bitwarden (step 5). |
 | Gmail API ei ole käytössä | Step 3.1. |
 | OAuth-asiakkaan tunnus tai salaisuus on väärin | Check `MAIL_GMAIL_CLIENT_ID` and `MAIL_GMAIL_CLIENT_SECRET`. |
-| Kerhon sähköpostitiliä ei ole määritetty | A secret is missing from the environment. |
+| Kerhon sähköpostitiliä ei ole määritetty | A value is missing from Bitwarden or from the deploy's list of ids. |
 | Mail goes to spam | DNS (step 1). |
 
 ## Adding a kind of mail

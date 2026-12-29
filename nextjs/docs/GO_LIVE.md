@@ -254,7 +254,7 @@ To switch it off again, clear the variable and redeploy. The data stays.
   1. Generate the key in the Google Admin console.
   2. Add it to `infra/terraform/main.tf` through `dev` → `main`.
   3. Once the record is live, press "Start authentication".
-- [ ] **Secrets:** add `MAIL_FROM`, `MAIL_REFRESH_TOKEN`, `MAIL_GMAIL_CLIENT_ID` and `MAIL_GMAIL_CLIENT_SECRET` to the `production` environment's secrets. Optionally add `MAIL_REDIRECT_TO`, for a dry run.
+- [ ] **Secrets:** add `MAIL_FROM`, `MAIL_REFRESH_TOKEN`, `MAIL_GMAIL_CLIENT_ID` and `MAIL_GMAIL_CLIENT_SECRET` to Bitwarden (project `salko-prod`), and their ids to `deploy-app-prod.yaml` (`MAIL_SETUP.md`, step 5). Optionally add `MAIL_REDIRECT_TO`, for a dry run.
 - [ ] **Club details on invoices:** Yhteystiedot (`data/contacts.json`) has the right IBAN, BIC and business ID.
 - [ ] **On `/admin/laskutus/asetukset`,** right after switching on and before the first period (the page appears with `FEATURE_BILLING`):
   - the prices: OH-CON 186 / 300 €/h (3,10 / 5,00 €/min) and OH-386 100 / 200 €/h, each with a 30 min minimum;

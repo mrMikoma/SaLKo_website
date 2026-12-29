@@ -194,6 +194,11 @@ jobs:
             c414a7b2-13be-45ab-9712-b50f015a2e7f > GOOGLE_CLIENT_SECRET
             58854549-45ca-44e4-a8bc-b50f015cdf8c > GOOGLE_SERVICE_ACCOUNT_JSON
             126c3ddb-7112-4aee-83ff-b51000ab27d9 > GOOGLE_SHEETS_ID
+            f4942444-7e65-4d4d-bb22-b52f01383904 > MAIL_FROM
+            b8937db7-c6f9-4c03-ab11-b52f01383a0c > MAIL_REDIRECT_TO
+            ba8d3aca-3495-4acb-ae93-b52f01383b0f > MAIL_GMAIL_CLIENT_ID
+            226d8533-0043-4322-869a-b52f01383c0f > MAIL_GMAIL_CLIENT_SECRET
+            c5540fb4-22a7-43a2-bcce-b52f01383d14 > MAIL_REFRESH_TOKEN
             ${{ vars.BWS_ID_POSTGRES_PASSWORD }} > POSTGRES_PASSWORD
 
       - name: Setup SSH
@@ -234,11 +239,6 @@ jobs:
 
       - name: Deploy APP to SERVER
         env:
-          MAIL_REDIRECT_TO: ${{ secrets.MAIL_REDIRECT_TO }}
-          MAIL_FROM: ${{ secrets.MAIL_FROM }}
-          MAIL_GMAIL_CLIENT_ID: ${{ secrets.MAIL_GMAIL_CLIENT_ID }}
-          MAIL_GMAIL_CLIENT_SECRET: ${{ secrets.MAIL_GMAIL_CLIENT_SECRET }}
-          MAIL_REFRESH_TOKEN: ${{ secrets.MAIL_REFRESH_TOKEN }}
           BRANCH_SUFFIX: "dev"
           NODE_ENV: "production"
           CONTAINER_PORT: "3000"
@@ -300,7 +300,7 @@ jobs:
             echo "GOOGLE_SERVICE_ACCOUNT_KEY=$(printf '%s' "$GOOGLE_SERVICE_ACCOUNT_JSON" | base64 -w0)" >> .env.dev
             # Email (nextjs/docs/MAIL_SETUP.md): kehitys sends every message to
             # MAIL_REDIRECT_TO, never to its recipient; the dev database's seed has
-            # real addresses. Without that secret, mail stays off and is only stored.
+            # real addresses. Without that value, mail stays off and is only stored.
             echo "MAIL_MODE=redirect" >> .env.dev
             echo "MAIL_REDIRECT_TO=$MAIL_REDIRECT_TO" >> .env.dev
             echo "MAIL_FROM=$MAIL_FROM" >> .env.dev
