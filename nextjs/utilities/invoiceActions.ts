@@ -16,7 +16,7 @@ import { nameKey } from "@/utilities/flightSheetParser";
 import { correctPayerBill, CorrectionChange, BillLine } from "@/utilities/billing";
 import { writePayerPaid } from "@/utilities/billingPayments";
 import { deliverEmails, queueEmail } from "@/utilities/mail";
-import { MAIL_PURPOSES, mailMode } from "@/utilities/mailConfig";
+import { MAIL_PURPOSES, mailMode, typedAddressSchema } from "@/utilities/mailConfig";
 import { renderInvoiceEmail } from "@/utilities/invoiceEmail";
 import { getInvoice, getInvoiceSettings, InvoiceSettings, postalAddress } from "@/utilities/invoiceData";
 import {
@@ -472,16 +472,20 @@ function summary(counts: { sent: number; held: number; failed: number; noEmail: 
  * Sends drafts: each gets the next number of the year, its reference number,
  * today's date and a due date, and is emailed to its recipient. One without
  * an email address is issued for printing. Each invoice is its own
- * transaction, so one failure doesn't stop the rest.
+ * transaction, so one failure doesn't stop the rest. In the dev environment
+ * the emails go to testAddress, when one was typed.
  */
 export async function sendInvoices(
-  ids: number[]
+  ids: number[],
+  testAddress = ""
 ): Promise<ActionResult<{ issued: number; text: string }>> {
   const access = await requireBillingAdmin();
   if ("error" in access) return { status: "error", error: access.error };
   if (!Array.isArray(ids) || ids.length === 0 || ids.length > 300 || !ids.every(Number.isInteger)) {
     return { status: "error", error: "Valitse lähetettävät laskut" };
   }
+  const test = typedAddressSchema.safeParse(String(testAddress).trim());
+  if (!test.success) return { status: "error", error: test.error.issues[0].message };
 
   const settings = await getInvoiceSettings();
   const now = DateTime.now().setZone(SHEET_ZONE);
@@ -577,6 +581,7 @@ export async function sendInvoices(
             ...email,
             createdBy: access.user.id,
             invoiceId: id,
+            redirectTo: test.data,
           })
         );
       } else {
@@ -607,17 +612,18 @@ export async function sendInvoices(
   };
 }
 
-const resendSchema = z.union([z.literal(""), z.email("Sähköpostiosoite ei kelpaa")]);
-
 /** Sends an issued invoice again, as it was, to its recipient or another address */
 export async function resendInvoice(
   id: number,
-  address = ""
+  address = "",
+  testAddress = ""
 ): Promise<ActionResult<{ text: string }>> {
   const access = await requireBillingAdmin();
   if ("error" in access) return { status: "error", error: access.error };
-  const parsed = resendSchema.safeParse(address.trim());
+  const parsed = typedAddressSchema.safeParse(address.trim());
   if (!parsed.success) return { status: "error", error: parsed.error.issues[0].message };
+  const test = typedAddressSchema.safeParse(String(testAddress).trim());
+  if (!test.success) return { status: "error", error: test.error.issues[0].message };
 
   const invoice = Number.isInteger(id) ? await getInvoice(id) : null;
   if (!invoice || invoice.status !== "open") {
@@ -649,6 +655,7 @@ export async function resendInvoice(
     ...email,
     createdBy: access.user.id,
     invoiceId: invoice.id,
+    redirectTo: test.data,
   });
   const [delivery] = await deliverEmails([outboxId]);
   revalidateInvoices();

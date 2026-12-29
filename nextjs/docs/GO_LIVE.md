@@ -272,7 +272,7 @@ To switch it off again, clear the variable and redeploy. The data stays.
 
 1. Set the variable `FEATURE_BILLING` to `true`, and `MAIL_MODE` to `send`, or to `redirect` for a dry run where all mail goes to `MAIL_REDIRECT_TO`. Billing can also go on first with `MAIL_MODE` unset: invoices are then issued for printing, and their mail is held.
 2. Redeploy with the current version. **Approve**.
-3. On `/admin/laskutus/viestit`, press "Lähetä testiviesti itselleni" and check the message:
+3. On `/admin/laskutus/viestit`, type your own address and press "Lähetä testiviesti" and check the message:
    - it comes from "Savonlinnan Lentokerho, laskutus";
    - replying goes to `laskutus@`;
    - Gmail's "Show original" says SPF, DKIM and DMARC: PASS.

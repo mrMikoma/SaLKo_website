@@ -8,7 +8,7 @@ import { isBillingEnabled } from "@/utilities/features";
 import { getInvoice, getInvoiceSettings, InvoiceDelivery } from "@/utilities/invoiceData";
 import { invoicePresets } from "@/utilities/invoices";
 import { getPriceList } from "@/utilities/priceList";
-import { MAIL_PURPOSES, mailMode } from "@/utilities/mailConfig";
+import { defaultTestAddress, MAIL_PURPOSES, mailMode } from "@/utilities/mailConfig";
 import { formatDateTime } from "@/utilities/flightFormat";
 import InvoiceDocument, { InvoiceStatusBadge } from "@/components/invoices/InvoiceDocument";
 import {
@@ -87,7 +87,7 @@ export default async function InvoicePage({ params }: PageProps) {
             <>
               <section className={card}>
                 <h2 className="text-xl font-semibold">Lähetys</h2>
-                <DraftSend invoice={invoice} mailOn={mailMode() !== "off"} />
+                <DraftSend invoice={invoice} mailOn={mailMode() !== "off"} testAddress={defaultTestAddress()} />
               </section>
               <section className={card}>
                 <h2 className="text-xl font-semibold">Vastaanottaja ja tekstit</h2>
@@ -110,7 +110,7 @@ export default async function InvoicePage({ params }: PageProps) {
           {invoice.status === "open" && (
             <section className={card}>
               <h2 className="text-xl font-semibold">Avoin lasku</h2>
-              <OpenInvoiceActions invoice={invoice} />
+              <OpenInvoiceActions invoice={invoice} testAddress={defaultTestAddress()} />
               {invoice.periodId && <CorrectInvoice id={invoice.id} />}
             </section>
           )}

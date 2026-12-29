@@ -39,14 +39,18 @@ export interface OutgoingEmail {
   createdBy?: string | null;
   invoiceId?: number | null; // the invoice it sends
   bulletinId?: number | null; // the bulletin it sends
+  // In the dev environment, where to send it instead of MAIL_REDIRECT_TO;
+  // ignored when mail goes to its recipients
+  redirectTo?: string | null;
 }
 
 /** Stores a message to send, with the current MAIL_MODE; deliverEmails sends it */
 export async function queueEmail(db: Queryable, email: OutgoingEmail): Promise<number> {
   const purpose = MAIL_PURPOSES[email.purpose];
+  const mode = mailMode();
   const response = await db.query(
-    `INSERT INTO email_outbox (from_name, reply_to, kind, to_address, to_name, subject, body_text, body_html, created_by, invoice_id, bulletin_id, queued_mode)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id`,
+    `INSERT INTO email_outbox (from_name, reply_to, kind, to_address, to_name, subject, body_text, body_html, created_by, invoice_id, bulletin_id, queued_mode, redirect_to)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
     [
       purpose.name,
       purpose.replyTo,
@@ -59,7 +63,8 @@ export async function queueEmail(db: Queryable, email: OutgoingEmail): Promise<n
       email.createdBy ?? null,
       email.invoiceId ?? null,
       email.bulletinId ?? null,
-      mailMode(),
+      mode,
+      mode === "redirect" ? email.redirectTo || null : null,
     ]
   );
   return response.rows[0].id;
@@ -117,7 +122,7 @@ async function deliverOne(id: number): Promise<Delivery> {
        AND NOT EXISTS (
          SELECT 1 FROM invoices i WHERE i.id = email_outbox.invoice_id AND i.status = 'cancelled'
        )
-     RETURNING from_name, reply_to, to_address, to_name, subject, body_text, body_html`,
+     RETURNING from_name, reply_to, to_address, to_name, subject, body_text, body_html, redirect_to`,
     [id, mode]
   );
   const row = claimed.rows[0];
@@ -138,7 +143,7 @@ async function deliverOne(id: number): Promise<Delivery> {
       html: row.body_html,
     };
     if (mode === "redirect") {
-      message = redirected(message, redirectAddress()!);
+      message = redirected(message, row.redirect_to ?? redirectAddress()!);
     }
     const providerId = await sendWithGmail(
       account.client,

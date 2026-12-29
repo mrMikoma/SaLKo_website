@@ -8,7 +8,7 @@ import { isBillingEnabled } from "@/utilities/features";
 import { getMailOverview, getOutbox, OutboxMessage } from "@/utilities/mailData";
 import { formatDateTime } from "@/utilities/flightFormat";
 import MailStatus from "@/components/mail/MailStatus";
-import { RetryEmailButton, TestEmailButton } from "@/components/mail/MailActions";
+import { RetryEmailButton, TestEmailForm } from "@/components/mail/MailActions";
 
 export const metadata = {
   title: "Sähköpostit | Ylläpito",
@@ -51,7 +51,9 @@ export default async function OutboxPage() {
 
       <section className="bg-white rounded-lg shadow p-6 space-y-4">
         <MailStatus overview={overview} />
-        <TestEmailButton />
+        <TestEmailForm
+          defaultAddress={(overview.mode === "redirect" ? overview.redirectTo : session.user.email) ?? ""}
+        />
       </section>
 
       <section className="bg-white rounded-lg shadow">
