@@ -230,11 +230,14 @@ jobs:
           # Not set anywhere yet: still GitHub secrets
           GOOGLE_SHEETS_ID: ${{ secrets.GOOGLE_SHEETS_ID }}
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
-          MAIL_FROM: ${{ secrets.MAIL_FROM }}
-          MAIL_REFRESH_TOKEN: ${{ secrets.MAIL_REFRESH_TOKEN }}
-          MAIL_GMAIL_CLIENT_ID: ${{ secrets.MAIL_GMAIL_CLIENT_ID }}
-          MAIL_GMAIL_CLIENT_SECRET: ${{ secrets.MAIL_GMAIL_CLIENT_SECRET }}
-          MAIL_REDIRECT_TO: ${{ secrets.MAIL_REDIRECT_TO }}
+          # Email is off in production, so these are empty. When it goes on, put
+          # them in Bitwarden (salko-prod), add their ids to the Bitwarden step
+          # above and remove these lines.
+          MAIL_FROM: ""
+          MAIL_REFRESH_TOKEN: ""
+          MAIL_GMAIL_CLIENT_ID: ""
+          MAIL_GMAIL_CLIENT_SECRET: ""
+          MAIL_REDIRECT_TO: ""
           BRANCH_SUFFIX: "prod"
           NODE_ENV: "production"
           CONTAINER_PORT: "3000"
