@@ -146,10 +146,17 @@ const NavbarMobile = (handleLogoutProp: {
                       {" "}
                       Kotikenttä
                     </Link>
+                    <Link
+                      href="/kerho/hallit"
+                      className="block w-full py-2.5 px-8 text-base text-swhite/95 hover:bg-sblue/40 hover:text-swhite hover:pl-10 transition-all duration-200 border-l-2 border-transparent hover:border-sred backdrop-blur-sm"
+                      onClick={handleClose}
+                    >
+                      Hallit
+                    </Link>
                     {/* Waiting for the club's review: greyed out until then */}
                     {[
-                      { href: "/kerho/hallit", label: "Hallit" },
                       { href: "/kerho/historiaa", label: "Historiaa" },
+                      { href: "/kerho/historiaa/lennokkikerho", label: "Lennokkikerhon historiaa" },
                     ].map((page) =>
                       handleLogoutProp.pagesInReview ? (
                         <Link

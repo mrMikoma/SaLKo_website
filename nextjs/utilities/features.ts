@@ -40,7 +40,7 @@ export function isSampleFlightsEnabled(): boolean {
 }
 
 // Pages written from the old site that wait for the club members' review:
-// Historiaa and Hallit. Shown in the dev environment, where members read them,
+// Historiaa, Lennokkikerhon historiaa and the checklist. Shown in the dev environment, where members read them,
 // and hidden in production until the review is done (docs/GO_LIVE.md).
 export function isPagesInReviewEnabled(): boolean {
   return isEnabled(process.env.FEATURE_PAGES_IN_REVIEW)

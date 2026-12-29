@@ -13,24 +13,25 @@ export const dynamic = "force-dynamic";
 // on every build. Google ignores changeFrequency and priority.
 const pages: [path: string, lastModified: string][] = [
   ["/", "2026-03-01"],
-  ["/koulutus", "2026-03-01"],
+  ["/koulutus", "2026-12-29"],
   ["/esittelylennot", "2026-05-27"],
-  ["/kalusto", "2026-01-01"],
+  ["/kalusto", "2026-12-29"],
   ["/yhteystiedot", "2026-01-01"],
   ["/kerho", "2026-01-01"],
-  ["/kerho/hinnasto", "2026-05-27"],
+  ["/kerho/hallit", "2026-10-23"],
+  ["/kerho/hinnasto", "2026-12-29"],
   ["/kerho/jasenyys", "2026-01-01"],
   ["/kerho/kentta", "2026-01-01"],
 ];
 
 // Hidden in production until the club members have reviewed them
 const pagesInReview: [path: string, lastModified: string][] = [
-  ["/kerho/historiaa", "2026-11-26"],
-  ["/kerho/hallit", "2026-10-23"],
+  ["/kerho/historiaa", "2026-12-29"],
+  ["/kerho/historiaa/lennokkikerho", "2026-12-29"],
 ];
 
 // data/planes.json
-const fleetModified = "2026-01-01";
+const fleetModified = "2026-12-29";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const { result: bulletins } = await fetchPublishedBulletins(1);

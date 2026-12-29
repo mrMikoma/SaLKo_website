@@ -9,7 +9,7 @@ The club's prices are in the database and edited on `/admin/hinnasto` (`MANAGE_P
 | `/kerho/hinnasto` | Everything: the date it is valid from, membership fees, the equipment fee, each aircraft's price today, intro flights, hangar spaces, other fees and the numbered notes |
 | `/kerho/jasenyys` | Membership fees |
 | `/kerho/hallit` | Hangar spaces |
-| `/koulutus` | Course prices, "alkaen 9 000 €", found by their code (PPL, LAPL, TMG, NF, TOW, SPL, UPL); without a price, "Kysy tarjousta" |
+| `/koulutus` | Course prices, "alkaen 9 000 €", found by their code (PPL, LAPL, LAPL-TMG, TMG, NF, TOW, SPL, UPL); without a price, "Kysy tarjousta" |
 | Invoices (`/admin/laskut/uusi`, a draft's lines) | Ready-made lines from membership fees, the equipment fee, hangar spaces, intro flights and other fees that have a price |
 
 The pages are rendered for each request, so a saved change shows at once.

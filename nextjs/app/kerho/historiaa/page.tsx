@@ -10,9 +10,10 @@ import HistoryTimeline from "@/components/historyTimeline";
 import HistoryFigures, { type HistoryFigure } from "@/components/historyFigures";
 import historyData from "@/data/history.json";
 import { pageMetadata } from "@/utilities/seo";
+import { slug } from "@/utilities/slug";
 
-// A section is paragraphs with photos between them, in reading order
-type HistoryBlock = { text: string } | { figures: HistoryFigure[] };
+// A section is paragraphs with photos and links between them, in reading order
+type HistoryBlock = { text: string } | { figures: HistoryFigure[] } | { link: { href: string; text: string } };
 interface HistorySection {
   title: string;
   content: HistoryBlock[];
@@ -24,15 +25,6 @@ export const metadata = pageMetadata({
     "Savonlinnan Lentokerhon historia: jäältä lennetyistä 1930-luvun liidoista ja kerhon perustamisesta 1962 Savonlinnan lentoaseman hallien ja koneiden vaiheisiin.",
   path: "/kerho/historiaa",
 });
-
-// Anchor ids for the table of contents
-const slug = (title: string) =>
-  title
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "");
 
 export default function Page() {
   // Waiting for the club members' review: hidden in production until then
@@ -87,6 +79,17 @@ export default function Page() {
                 {section.content.map((block, index) =>
                   "figures" in block ? (
                     <HistoryFigures key={index} figures={block.figures} />
+                  ) : "link" in block ? (
+                    <p key={index}>
+                      <Link
+                        href={block.link.href}
+                        target={block.link.href.endsWith(".pdf") ? "_blank" : undefined}
+                        prefetch={block.link.href.endsWith(".pdf") ? false : undefined}
+                        className="text-swhite/85 underline underline-offset-4 hover:text-swhite"
+                      >
+                        {block.link.text}
+                      </Link>
+                    </p>
                   ) : (
                     <p key={index} className="text-swhite/85 leading-relaxed">
                       {block.text}

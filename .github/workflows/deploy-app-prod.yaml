@@ -303,7 +303,7 @@ jobs:
             # (or redirect, to send everything to MAIL_REDIRECT_TO).
             echo "FEATURE_FLIGHT_LOG=${{ vars.FEATURE_FLIGHT_LOG }}" >> .env.prod
             echo "FEATURE_BILLING=${{ vars.FEATURE_BILLING }}" >> .env.prod
-            # Historiaa and Hallit, once the club members have reviewed them
+            # The history pages and the checklist, once the club members have reviewed them
             echo "FEATURE_PAGES_IN_REVIEW=${{ vars.FEATURE_PAGES_IN_REVIEW }}" >> .env.prod
             echo "MAIL_MODE=${{ vars.MAIL_MODE }}" >> .env.prod
             # The club's flight log sheet (nextjs/docs/FLIGHT_LOG_SETUP.md); the key

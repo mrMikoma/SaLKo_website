@@ -12,7 +12,7 @@ How everything waiting in `dev` reaches savonlinnanlentokerho.fi, in three stage
 
 Stage A doesn't depend on B or C and carries security fixes, so it shouldn't wait for them. The flight log, billing, invoices and email stay hidden or off until their stage. Billing has its own switch, `FEATURE_BILLING`, so stage B shows nothing of it: no billing pages, prices, periods or invoices, and no "Laskut" in the members' menu. Stage C waits until the treasurer has confirmed the prices and how billing should work.
 
-**Historiaa and Hallit wait for the club members' review.** They were written from the old website and club records, and they are shown on kehitys for members to read. In production they stay greyed out in the menu, with no page, until the review is done. Then:
+**The history pages wait for the club members' review** (`/kerho/historiaa` and `/kerho/historiaa/lennokkikerho`). They were written from club records, and they are shown on kehitys for members to read. In production they stay greyed out in the menu, with no page, until the review is done. Then:
 1. Fix what the members pointed out, through `dev` as usual.
 2. Set the production variable `FEATURE_PAGES_IN_REVIEW` = `true`.
 3. Redeploy.
@@ -92,7 +92,7 @@ Stage A doesn't depend on B or C and carries security fixes, so it shouldn't wai
 
 ### Check
 
-- [ ] Historiaa and Hallit are greyed out in the Kerho menu, and `/kerho/historiaa` gives the "page doesn't exist yet" page, until the members' review.
+- [ ] Historiaa and Lennokkikerhon historiaa are greyed out in the Kerho menu, and `/kerho/historiaa` gives the "page doesn't exist yet" page, until the members' review.
 - [ ] The flight log and billing are hidden: logged in as an admin, the Jäsenalue menu has no Lentopäiväkirja or Laskut, the admin nav has no Lennot, Laskutus, Laskut or Tilastot, and `/jasenalue/lentopaivakirja`, `/admin/lennot`, `/admin/tilastot`, `/admin/laskutus` and `/jasenalue/laskut` give the "page doesn't exist" page.
 - [ ] savonlinnanlentokerho.fi opens, and the front page shows the latest bulletins. Existing bulletins are published with their original dates.
 - [ ] Logging in works with Google and with a password. Admins reach `/admin`, and roles are as before.
