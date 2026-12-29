@@ -4,6 +4,10 @@ const deploymentVersion = process.env.DEPLOYMENT_VERSION?.replace(/[^A-Za-z0-9_-
 
 module.exports = {
   output: "standalone",
+  // Reads its data files from its own folder, so it isn't bundled
+  serverExternalPackages: ["pdfkit"],
+  // The invoice PDF's fonts and logo (utilities/invoicePdf.ts), read at run time
+  outputFileTracingIncludes: { "/*": ["./assets/invoice/**"] },
   // Inlined at build time for the footer; empty in local builds
   env: {
     APP_VERSION: process.env.DEPLOYMENT_VERSION || "",

@@ -3,7 +3,11 @@ import "server-only";
 import { google } from "googleapis";
 import connectionPool from "@/utilities/db";
 import { logger } from "@/utilities/logger";
-import { buildMime, Mailbox } from "@/utilities/mime";
+import { buildMime, Mailbox, MimeMessage } from "@/utilities/mime";
+import { getInvoice, getInvoiceSettings } from "@/utilities/invoiceData";
+import { invoicePdfName, readInvoiceAsset, renderInvoicePdf } from "@/utilities/invoicePdf";
+import { LOGO_CID } from "@/utilities/invoiceEmail";
+import { ISSUER } from "@/utilities/invoices";
 import {
   describeMailError,
   MAIL_PURPOSES,
@@ -97,6 +101,29 @@ async function sendWithGmail(client: OAuth2Client, mime: string): Promise<string
   return response.data.id ?? null;
 }
 
+/**
+ * An invoice's email carries the invoice as a PDF, and the logo its HTML
+ * shows. Made when sending: a sent invoice doesn't change, so a retry gets the
+ * same one.
+ */
+async function invoiceFiles(invoiceId: number): Promise<Pick<MimeMessage, "attachments" | "images">> {
+  const [invoice, settings, logo] = await Promise.all([
+    getInvoice(invoiceId),
+    getInvoiceSettings(),
+    readInvoiceAsset("logo-email.png"),
+  ]);
+  if (!invoice) throw new Error("Laskua ei löytynyt");
+  const pdf = await renderInvoicePdf(invoice, {
+    issuer: ISSUER,
+    contactEmail: MAIL_PURPOSES.billing.replyTo,
+    footer: settings.footer,
+  });
+  return {
+    attachments: [{ filename: invoicePdfName(invoice), contentType: "application/pdf", content: pdf }],
+    images: [{ cid: LOGO_CID, filename: "logo.png", contentType: "image/png", content: logo }],
+  };
+}
+
 export type DeliveryStatus = "sent" | "held" | "failed" | "skipped";
 
 export interface Delivery {
@@ -122,7 +149,7 @@ async function deliverOne(id: number): Promise<Delivery> {
        AND NOT EXISTS (
          SELECT 1 FROM invoices i WHERE i.id = email_outbox.invoice_id AND i.status = 'cancelled'
        )
-     RETURNING from_name, reply_to, to_address, to_name, subject, body_text, body_html, redirect_to`,
+     RETURNING kind, invoice_id, from_name, reply_to, to_address, to_name, subject, body_text, body_html, redirect_to`,
     [id, mode]
   );
   const row = claimed.rows[0];
@@ -145,12 +172,14 @@ async function deliverOne(id: number): Promise<Delivery> {
     if (mode === "redirect") {
       message = redirected(message, row.redirect_to ?? redirectAddress()!);
     }
+    const files = row.kind === "invoice" && row.invoice_id ? await invoiceFiles(row.invoice_id) : {};
     const providerId = await sendWithGmail(
       account.client,
       buildMime({
         from: { address: account.address, name: row.from_name },
         replyTo: row.reply_to ? { address: row.reply_to } : undefined,
         ...message,
+        ...files,
       })
     );
     await connectionPool.query(

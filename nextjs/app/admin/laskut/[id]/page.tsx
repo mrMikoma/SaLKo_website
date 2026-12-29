@@ -120,11 +120,15 @@ export default async function InvoicePage({ params }: PageProps) {
               <PaidInvoiceActions invoice={invoice} />
             </section>
           )}
-          {invoice.status !== "draft" && (
-            <section className={card}>
-              <PrintButton />
-            </section>
-          )}
+          <section className={`${card} flex flex-wrap gap-3 space-y-0`}>
+            <a
+              href={`/admin/laskut/${invoice.id}/pdf`}
+              className="min-h-11 inline-flex items-center px-5 rounded-lg bg-white border border-gray-300 text-gray-800 font-medium hover:bg-gray-50"
+            >
+              Lataa PDF
+            </a>
+            {invoice.status !== "draft" && <PrintButton label="Tulosta" />}
+          </section>
           {invoice.deliveries.length > 0 && (
             <section className={card}>
               <h2 className="text-xl font-semibold">Sähköpostit</h2>

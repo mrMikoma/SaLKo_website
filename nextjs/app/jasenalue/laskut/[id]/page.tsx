@@ -43,7 +43,15 @@ export default async function Page({ params }: PageProps) {
           <Link href="/jasenalue/laskut" className="text-sblue hover:underline">
             ← Laskut
           </Link>
-          <PrintButton />
+          <div className="flex flex-wrap gap-3">
+            <a
+              href={`/jasenalue/laskut/${invoice.id}/pdf`}
+              className="min-h-11 inline-flex items-center px-5 rounded-lg bg-white border border-gray-300 text-gray-800 font-medium hover:bg-gray-50"
+            >
+              Lataa PDF
+            </a>
+            <PrintButton label="Tulosta" />
+          </div>
         </div>
         <InvoiceDocument invoice={invoice} contactEmail={MAIL_PURPOSES.billing.replyTo} footer={settings.footer} />
       </div>

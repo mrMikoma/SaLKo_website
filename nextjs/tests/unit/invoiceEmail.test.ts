@@ -53,10 +53,10 @@ describe("the invoice email", () => {
       { ...context, footer: "Rivi 1\nRivi 2" }
     );
     expect(html).not.toContain("<script>");
-    expect(html).not.toContain("<img");
+    expect(html).not.toContain("<img src=x");
     expect(html).toContain("A &amp; B &lt;img");
     expect(html).toContain("Rivi 1<br>Rivi 2");
-    expect(html).toContain('<a href="https://savonlinnanlentokerho.fi/jasenalue/laskut/7">');
+    expect(html).toContain('<a href="https://savonlinnanlentokerho.fi/jasenalue/laskut/7"');
   });
 
   test("leaves out the link for someone who can't log in", () => {

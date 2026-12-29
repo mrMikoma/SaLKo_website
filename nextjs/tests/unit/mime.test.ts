@@ -75,6 +75,28 @@ describe("the message", () => {
     expect(mime.trimEnd()).toEndWith("--BOUNDARY--");
   });
 
+  test("carries the HTML's images and attached files, byte for byte", () => {
+    const content = Buffer.from([0x25, 0x50, 0x44, 0x46, 0x0a, 0x00, 0xff, 0x0d]);
+    const mime = buildMime(
+      {
+        ...message,
+        images: [{ cid: "logo", filename: "logo.png", contentType: "image/png", content }],
+        attachments: [{ filename: 'lasku "1".pdf', contentType: "application/pdf", content }],
+      },
+      "B"
+    );
+    expect(headerOf(mime, "Content-Type")).toBe('multipart/mixed; boundary="B-m"');
+    expect(mime).toContain('Content-Type: multipart/related; boundary="B-r"');
+    expect(mime).toContain("Content-ID: <logo>\r\nContent-Disposition: inline;");
+    expect(mime).toContain('Content-Disposition: attachment; filename="lasku__1_.pdf"');
+    expect(mime.split(content.toString("base64"))).toHaveLength(3);
+    expect(partBody(mime, "text/html")).toBe(message.html);
+    // Closed from the inside out
+    const ends = ["--B-r--", "--B--", "--B-m--"].map((end) => mime.indexOf(end));
+    expect(ends).toEqual([...ends].sort((a, b) => a - b));
+    expect(ends).not.toContain(-1);
+  });
+
   test("uses CRLF line ends and short lines throughout", () => {
     const mime = buildMime({ ...message, text: "x".repeat(5000) });
     expect(mime.replace(/\r\n/g, "")).not.toMatch(/[\r\n]/);
