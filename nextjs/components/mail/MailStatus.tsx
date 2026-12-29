@@ -8,7 +8,7 @@ const MailStatus = ({ overview }: { overview: MailOverview }) => {
       : overview.mode === "redirect"
         ? {
             tone: "border-amber-300 bg-amber-50 text-amber-900",
-            text: `Kehitystila: kaikki viestit menevät osoitteeseen ${overview.redirectTo}, eivät vastaanottajille.`,
+            text: `Kehitystila: viestit menevät osoitteeseen ${overview.redirectTo} tai lähettäessä kirjoitettuun testiosoitteeseen, eivät vastaanottajille.`,
           }
         : {
             tone: "border-gray-300 bg-gray-50 text-gray-800",

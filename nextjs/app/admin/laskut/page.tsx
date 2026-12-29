@@ -7,7 +7,7 @@ import { hasPermission } from "@/utilities/roles";
 import { isBillingEnabled } from "@/utilities/features";
 import { getInvoices, InvoiceSummary, InvoiceView, VIEW_STATUS } from "@/utilities/invoiceData";
 import { getBillingPeriod } from "@/utilities/billingData";
-import { mailMode } from "@/utilities/mailConfig";
+import { defaultTestAddress, mailMode } from "@/utilities/mailConfig";
 import { euros } from "@/utilities/billing";
 import { formatFullDate } from "@/utilities/flightFormat";
 import { InvoiceStatusBadge } from "@/components/invoices/InvoiceDocument";
@@ -124,7 +124,11 @@ export default async function InvoicesPage({ searchParams }: PageProps) {
       </nav>
 
       {/* In every view, so it can still say how sending went once the drafts are gone */}
-      <SendDraftsButton ids={view === "luonnokset" ? sendable : []} mailOn={mailMode() !== "off"} />
+      <SendDraftsButton
+        ids={view === "luonnokset" ? sendable : []}
+        mailOn={mailMode() !== "off"}
+        testAddress={defaultTestAddress()}
+      />
 
       <div className="bg-white rounded-lg shadow overflow-x-auto">
         {invoices.length === 0 ? (

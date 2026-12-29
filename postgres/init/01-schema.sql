@@ -625,6 +625,8 @@ CREATE TABLE IF NOT EXISTS email_outbox (
   invoice_id INT REFERENCES invoices (id) ON DELETE SET NULL, -- the invoice it sends
   -- MAIL_MODE when it was stored; it is only sent in that mode
   queued_mode TEXT CHECK (queued_mode IN ('off', 'redirect', 'send')),
+  -- In redirect mode: the test address the sender typed, instead of MAIL_REDIRECT_TO
+  redirect_to TEXT,
   bulletin_id INT REFERENCES bullets (id) ON DELETE SET NULL -- the bulletin it sends
 );
 

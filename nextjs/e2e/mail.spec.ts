@@ -13,12 +13,15 @@ test("a test message is stored, not sent, while mail is off", async ({ page }) =
   await page.getByRole("link", { name: "Lähetetyt viestit ja testiviesti" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Sähköpostit" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Lähetä testiviesti itselleni" }).click();
+  const address = page.getByRole("textbox", { name: "Testiviestin osoite" });
+  await expect(address).toHaveValue(accounts.treasurer!.email);
+  await address.fill("e2e-testi@salko.invalid");
+  await page.getByRole("button", { name: "Lähetä testiviesti" }).click();
   await expect(page.getByRole("status")).toHaveText(
     "Tallennettu, ei lähetetty: sähköposti ei ole käytössä (MAIL_MODE)."
   );
   const latest = page.getByRole("listitem").filter({ hasText: "Testiviesti kerhon verkkosivuilta" }).first();
-  await expect(latest).toContainText(`Testiviesti · E2E treasurer <${accounts.treasurer!.email}>`);
+  await expect(latest).toContainText("Testiviesti · e2e-testi@salko.invalid");
   await expect(latest).toContainText("Ei lähetetty");
   await latest.getByText("Näytä viesti").click();
   await expect(latest).toContainText(

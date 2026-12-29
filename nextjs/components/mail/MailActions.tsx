@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { retryEmail, sendTestEmail } from "@/utilities/mailActions";
 import { callAction } from "@/utilities/callAction";
+import { fieldClassName, labelClassName } from "@/components/invoices/LineFields";
 
 type Result = { status: "success"; result: { text: string } } | { status: "error"; error: string };
 
@@ -35,21 +36,42 @@ function useMailAction() {
   return { run, isPending, messageText };
 }
 
-/** Sends a test message from the billing address to the admin themself */
-export const TestEmailButton = () => {
+/** Sends a test message from the billing address to any address */
+export const TestEmailForm = ({ defaultAddress }: { defaultAddress: string }) => {
   const { run, isPending, messageText } = useMailAction();
+  const [address, setAddress] = useState(defaultAddress);
   return (
-    <div className="space-y-2">
-      <button
-        type="button"
-        onClick={() => run(sendTestEmail)}
-        disabled={isPending}
-        className="min-h-11 px-4 rounded-lg bg-sblue text-white font-medium hover:bg-sblued disabled:opacity-60"
-      >
-        {isPending ? "Lähetetään…" : "Lähetä testiviesti itselleni"}
-      </button>
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        run(() => sendTestEmail(address));
+      }}
+      className="space-y-2"
+    >
+      <div className="flex flex-col sm:flex-row gap-3 sm:items-end">
+        <div className="flex-1 max-w-md">
+          <label htmlFor="test-email-address" className={labelClassName}>
+            Testiviestin osoite
+          </label>
+          <input
+            id="test-email-address"
+            type="email"
+            required
+            value={address}
+            onChange={(e) => setAddress(e.target.value)}
+            className={fieldClassName}
+          />
+        </div>
+        <button
+          type="submit"
+          disabled={isPending}
+          className="min-h-11 px-4 rounded-lg bg-sblue text-white font-medium hover:bg-sblued disabled:opacity-60"
+        >
+          {isPending ? "Lähetetään…" : "Lähetä testiviesti"}
+        </button>
+      </div>
       {messageText}
-    </div>
+    </form>
   );
 };
 

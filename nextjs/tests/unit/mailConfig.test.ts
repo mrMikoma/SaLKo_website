@@ -7,6 +7,7 @@ import {
   mailMode,
   MailConfigError,
   redirected,
+  defaultTestAddress,
 } from "@/utilities/mailConfig";
 
 describe("the mail mode", () => {
@@ -67,6 +68,19 @@ describe("the dev environment's redirect", () => {
     expect(copy.text).toEndWith("Summa 60,00 €");
     expect(copy.html).toContain("matti@example.fi");
     expect(copy.html).toEndWith("<p>Summa</p>");
+  });
+
+  test("names no other recipient when the test address is the recipient", () => {
+    const copy = redirected(message, "Matti@example.fi");
+    expect(copy.to).toEqual({ address: "Matti@example.fi" });
+    expect(copy.subject).toBe("[Kehitys] Lasku 20260001");
+    expect(copy.text).toStartWith("Kehitysympäristö: tämä on testi.");
+  });
+
+  test("offers a test address only in the dev environment", () => {
+    expect(defaultTestAddress({ MAIL_MODE: "redirect", MAIL_REDIRECT_TO: "dev@example.fi" })).toBe("dev@example.fi");
+    expect(defaultTestAddress({ MAIL_MODE: "send", MAIL_REDIRECT_TO: "dev@example.fi" })).toBeNull();
+    expect(defaultTestAddress({})).toBeNull();
   });
 
   test("escapes the address in the HTML notice", () => {

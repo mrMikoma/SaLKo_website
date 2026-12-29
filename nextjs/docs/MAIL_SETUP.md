@@ -14,7 +14,7 @@ The website sends the club's email, starting with bills, from one Google Workspa
 
   A new kind of mail is a new line there; no new account or setup is needed.
 - **The outbox:** every message is first stored in `email_outbox`, then sent through the Gmail API (`utilities/mail.ts`). A message is claimed before it is sent, so a double click can't send it twice.
-- **`/admin/laskutus/viestit`** lists what was sent or tried, with the error and a retry for failed ones, and has a "Lähetä testiviesti itselleni" button. The settings page says whether mail is on.
+- **`/admin/laskutus/viestit`** lists what was sent or tried, with the error and a retry for failed ones, and has a "Lähetä testiviesti" form for any address. The settings page says whether mail is on.
 - **A message is only sent in the `MAIL_MODE` it was stored in** (`email_outbox.queued_mode`). One that failed while mail went to the dev address, or was stored while mail was off, is never retried to the real recipient after `MAIL_MODE` changes: send the bill again from its page instead. A message for an invoice that has since been cancelled isn't sent either.
 - **`MAIL_MODE`** decides where mail goes:
 
@@ -51,6 +51,10 @@ To check a message: open it in Gmail, then **⋮ → Show original**. SPF, DKIM 
 2. Give it a long random password, kept where the board keeps the club's passwords, and turn on 2-Step Verification. Nobody needs to log in to it day to day.
 3. In its Gmail, go to Settings → Forwarding and forward its mail to whoever looks after the website.
    - Replies go to `laskutus@` or `info@`, but bounces (an address that doesn't exist, a full mailbox) and people who ignore Reply-To land in this inbox.
+4. The reply addresses, `laskutus@` and `info@`, have to receive mail from outside the club. The website only names them in Reply-To (`email` and `billingEmail` in `data/contacts.json`); it can't check that they exist.
+   - In the Admin console, search for each address. It is a user, an alias of a user, or a group.
+   - For a group: check who its members are, and under Access settings let **External** post, or replies from members' own addresses bounce.
+   - Test: write to both from an address outside the club, and check that the right people got it.
 
 Two things to know:
 - **Changing the account's password cancels the website's permission.** Google does this for every token with Gmail access. Sending then fails with "lupa ei enää kelpaa"; authorise again (step 4) and update the token in Bitwarden (step 5).
@@ -98,10 +102,12 @@ For **production**:
 
 ## 6. Test
 
-On `/admin/laskutus/viestit`, press **Lähetä testiviesti itselleni**. It goes out as a bill would. On kehitys, it arrives at `MAIL_REDIRECT_TO` with "[Kehitys → your address]" in the subject. Check three things:
+On `/admin/laskutus/viestit`, type an address and press **Lähetä testiviesti**. It goes out as a bill would, to that address also on kehitys, with "[Kehitys]" in the subject. Check three things:
 - From: "Savonlinnan Lentokerho, laskutus" and the account's address;
 - replying goes to `laskutus@`;
 - SPF, DKIM and DMARC pass (step 1).
+
+To test real invoices on kehitys, send them from `/admin/laskut` or an invoice's own page. In `redirect` mode those have a **Testiosoite** field, filled in with `MAIL_REDIRECT_TO`: the invoice gets its number and is issued as usual, but the email goes to the typed address (`email_outbox.redirect_to`), with the real recipient named in the subject. Production has no such field, and a test address sent there anyway is ignored.
 
 ## Bulletins by email
 

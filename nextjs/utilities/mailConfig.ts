@@ -1,3 +1,4 @@
+import { z } from "zod";
 import contacts from "@/data/contacts.json";
 
 /**
@@ -61,6 +62,13 @@ export const MAIL_PURPOSES = {
 
 export type MailPurpose = keyof typeof MAIL_PURPOSES;
 
+/** The address the invoice pages offer for testing in the dev environment; null elsewhere */
+export const defaultTestAddress = (env: Env = process.env) =>
+  mailMode(env) === "redirect" ? redirectAddress(env) : null;
+
+/** An address typed into a form; empty means the default one */
+export const typedAddressSchema = z.union([z.literal(""), z.email("Sähköpostiosoite ei kelpaa")]);
+
 export interface MessageContent {
   to: { address: string; name?: string | null };
   subject: string;
@@ -73,10 +81,14 @@ const escapeHtml = (text: string) =>
 
 /** The dev environment's copy: to the redirect address, saying who it was for */
 export function redirected(message: MessageContent, address: string): MessageContent {
-  const notice = `Kehitysympäristö: tämä viesti olisi mennyt osoitteeseen ${message.to.address}.`;
+  // A test message typed to this very address has no other recipient to name
+  const same = message.to.address.toLowerCase() === address.toLowerCase();
+  const notice = same
+    ? "Kehitysympäristö: tämä on testi."
+    : `Kehitysympäristö: tämä viesti olisi mennyt osoitteeseen ${message.to.address}.`;
   return {
     to: { address },
-    subject: `[Kehitys → ${message.to.address}] ${message.subject}`,
+    subject: `[Kehitys${same ? "" : ` → ${message.to.address}`}] ${message.subject}`,
     text: `${notice}\n\n${message.text}`,
     html: message.html
       ? `<p style="padding:8px;background:#fef3c7;border:1px solid #f59e0b">${escapeHtml(notice)}</p>${message.html}`
