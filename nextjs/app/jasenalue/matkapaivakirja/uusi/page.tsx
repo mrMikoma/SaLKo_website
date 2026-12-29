@@ -13,7 +13,7 @@ import FlightEntryForm from "@/components/flightLogs/FlightEntryForm"
 
 export const metadata = {
   title: "Kirjaa lento | SaLKo",
-  description: "Kirjaa lentosi kerhon lentopäiväkirjaan",
+  description: "Kirjaa lentosi kerhon matkapäiväkirjaan",
 }
 
 export default async function Page() {
@@ -37,8 +37,8 @@ export default async function Page() {
     <div className="min-h-screen flex flex-col w-full">
       <PageHero
         title="Kirjaa lento"
-        subtitle="Lennot menevät kerhon lentopäiväkirjaan"
-        breadcrumbs={[{ label: "Jäsenalue", link: false }, "Lentopäiväkirja", "Kirjaa lento"]}
+        subtitle="Lennot menevät kerhon matkapäiväkirjaan"
+        breadcrumbs={[{ label: "Jäsenalue", link: false }, "Matkapäiväkirja", "Kirjaa lento"]}
         backgroundImage="punkaharju"
         compact={true}
         showScrollIndicator={false}

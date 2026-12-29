@@ -325,10 +325,10 @@ const Navbar = ({
                   {flightLog && (
                     <MenuItem>
                       <Link
-                        href="/jasenalue/lentopaivakirja"
+                        href="/jasenalue/matkapaivakirja"
                         className="block px-4 py-3 text-swhite font-semibold hover:bg-sblue/50 hover:text-sbluel transition-all duration-200"
                       >
-                        Lentopäiväkirja
+                        Matkapäiväkirja
                       </Link>
                     </MenuItem>
                   )}

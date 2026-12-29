@@ -94,7 +94,7 @@ test.describe("member", () => {
   test.use({ storageState: accounts.user?.storageState });
 
   test("sees their own flights once the name is matched", async ({ page }) => {
-    await page.goto("/jasenalue/lentopaivakirja");
+    await page.goto("/jasenalue/matkapaivakirja");
     await expect(page.getByText("Vuonna 2026")).toBeVisible();
     // Five flights as PIC and one as the student, 4 h 33 min in all
     await expect(page.getByText("6 lentoa · 4:33 h")).toBeVisible();

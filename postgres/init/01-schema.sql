@@ -303,7 +303,10 @@ CREATE TABLE IF NOT EXISTS flight_log_web_entries (
   user_id TEXT NOT NULL REFERENCES users (id),
   registration TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  undone_at TIMESTAMPTZ
+  undone_at TIMESTAMPTZ,
+  -- For the pilot's own logbook, in Finnish time: not in the sheet, not billed
+  off_block TIME,
+  on_block TIME
 );
 
 CREATE INDEX IF NOT EXISTS idx_flight_log_web_entries_user

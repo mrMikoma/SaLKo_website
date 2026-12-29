@@ -6,13 +6,13 @@ The website reaches the sheet as a Google **service account**: a robot user with
 
 | | Dev (kehitys) | Production |
 |---|---|---|
-| Spreadsheet | made from `docs/lentopaivakirja-pohja.xlsx` | the club's real flight log |
+| Spreadsheet | made from `docs/matkapaivakirja-pohja.xlsx` | the club's real flight log |
 | Service account | `salko-lentopaivakirja-dev` | `salko-lentopaivakirja` |
 | GitHub environment secrets | `GOOGLE_SHEETS_ID`, `GOOGLE_SERVICE_ACCOUNT_JSON` in the `development` environment | the same names in the production environment, added when production goes live |
 
 ## 1. Create the dev spreadsheet from the template
 
-`docs/lentopaivakirja-pohja.xlsx` is an empty flight log in the club's layout:
+`docs/matkapaivakirja-pohja.xlsx` is an empty flight log in the club's layout:
 - **Main tab** "OH-CON Matkapäiväkirja", in the real sheet's column order (A–X):
   - the club's formulas pre-filled for 1,000 rows (airborne time, running totals, month, year), in grey;
   - the website's four columns (ID, Lähde, Tila, Laskutusjakso) at the right edge, in blue, with a Tila dropdown.
@@ -22,7 +22,7 @@ The website reaches the sheet as a Google **service account**: a robot user with
 
 1. In Google Drive, in the club's account, choose **New → File upload** and pick the file.
 2. Open it with **Google Sheets**, then **File → Save as Google Sheets**. The Sheets API only works on a Google Sheets file, not on an uploaded `.xlsx`. Delete the uploaded `.xlsx` afterwards.
-3. Name it, for example, "SaLKo lentopäiväkirja (kehitys)".
+3. Name it, for example, "SaLKo matkapäiväkirja (kehitys)".
 4. **File → Settings:** set **Locale** to Finland and **Time zone** to (GMT+02:00) Helsinki. The website types dates and times into the sheet as a person would, and Sheets reads them by these settings.
 5. Check:
    - the header row stays in place when you scroll;
@@ -70,7 +70,7 @@ The dev database is created from scratch on every deploy. The sheet keeps the fl
 
 On the dev site, log in as an admin and open `/admin/lennot`:
 1. The sync card shows **Avaa taulukko · palvelutili salko-lentopaivakirja-dev@…**. Press **Synkronoi nyt**: an empty sheet gives "0 lentoa".
-2. Log a flight at `/jasenalue/lentopaivakirja/uusi`, then look at the row in the sheet:
+2. Log a flight at `/jasenalue/matkapaivakirja/uusi`, then look at the row in the sheet:
    - the date and the times are right-aligned, so Sheets read them as a date and times, not text, and the times are the Finnish times you typed (shown as 14.09);
    - with a tankkaus or tuntimittari like `1,5` filled in (under "Tuntimittari, tankkaus, öljy, huomiot"), the cell is the number 1,5, not a date;
    - the grey Ilmassa oloaika shows the time;

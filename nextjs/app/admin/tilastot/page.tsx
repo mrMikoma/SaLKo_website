@@ -82,7 +82,7 @@ export default async function StatisticsPage({ searchParams }: PageProps) {
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Tilastot</h1>
           <p className="text-gray-600 mt-2 max-w-3xl">
-            Lentopäiväkirjan kopiosta: kaikki taulukon lennot tilasta riippumatta.
+            Matkapäiväkirjan kopiosta: kaikki taulukon lennot tilasta riippumatta.
           </p>
         </div>
         <a
@@ -353,7 +353,7 @@ export default async function StatisticsPage({ searchParams }: PageProps) {
                           {total?.entered !== undefined && total.entered !== total.minutes && (
                             <span
                               className="block text-xs text-orange-800"
-                              title="Vuodelle on kirjattu tunnit käsin, mutta lentopäiväkirjassa on myös tämän vuoden lentoja: tarkista niiden päivämäärät"
+                              title="Vuodelle on kirjattu tunnit käsin, mutta matkapäiväkirjassa on myös tämän vuoden lentoja: tarkista niiden päivämäärät"
                             >
                               käsin {formatMinutes(total.entered)}
                             </span>
@@ -372,7 +372,7 @@ export default async function StatisticsPage({ searchParams }: PageProps) {
               </tbody>
             </table>
             <p className="text-xs text-gray-600 mt-2">
-              Lentopäiväkirjan vuodet lasketaan lennoista; aiemmat vuodet on syötetty käsin.
+              Matkapäiväkirjan vuodet lasketaan lennoista; aiemmat vuodet on syötetty käsin.
             </p>
           </div>
         )}

@@ -17,6 +17,7 @@ import {
   SheetFlightInput,
 } from "@/utilities/flightSheetParser";
 import {
+  blockTimeError,
   legTimeError,
   normalizeClock,
   overlappingLegs,
@@ -48,7 +49,7 @@ const log = logger.child({ module: "flight-log" });
 
 import type { ActionResult } from "@/utilities/actionResult";
 
-const FLIGHT_LOG_DISABLED = "Lentopäiväkirja ei ole vielä käytössä";
+const FLIGHT_LOG_DISABLED = "Matkapäiväkirja ei ole vielä käytössä";
 
 // Each save or undo makes several Sheets requests and a sync, all as the one
 // service account: one member can't use up its quota for everyone
@@ -72,7 +73,7 @@ async function requireFlightLogAdmin() {
     return { error: SESSION_ENDED };
   }
   if (!hasPermission(session.user.roles, "MANAGE_FLIGHT_LOG")) {
-    return { error: "Ei oikeuksia lentopäiväkirjan hallintaan" };
+    return { error: "Ei oikeuksia matkapäiväkirjan hallintaan" };
   }
   return { user: session.user };
 }
@@ -124,7 +125,7 @@ export async function addSampleFlights(registration: string): Promise<ActionResu
       [registration]
     );
     if (aircraft.rows.length === 0) {
-      return { status: "error", error: "Konetta ei löytynyt lentopäiväkirjasta" };
+      return { status: "error", error: "Konetta ei löytynyt matkapäiväkirjasta" };
     }
     const latest = aircraft.rows[0].latest as Date | null;
     if (latest && DateTime.fromJSDate(latest).toISODate()! >= from.toISODate()!) {
@@ -151,7 +152,7 @@ export async function addSampleFlights(registration: string): Promise<ActionResu
       error:
         error instanceof FlightSheetWriteError
           ? error.message
-          : "Esimerkkilentojen lisäys epäonnistui. Lentopäiväkirjan taulukkoon ei saatu yhteyttä.",
+          : "Esimerkkilentojen lisäys epäonnistui. Matkapäiväkirjan taulukkoon ei saatu yhteyttä.",
     };
   }
 }
@@ -212,7 +213,7 @@ export async function setPilotAlias(
     wait: true,
   });
   revalidatePath("/admin/lennot");
-  revalidatePath("/jasenalue/lentopaivakirja");
+  revalidatePath("/jasenalue/matkapaivakirja");
   return { status: "success", result: null };
 }
 
@@ -241,7 +242,7 @@ export async function removePilotAlias(name: string): Promise<ActionResult> {
     wait: true,
   });
   revalidatePath("/admin/lennot");
-  revalidatePath("/jasenalue/lentopaivakirja");
+  revalidatePath("/jasenalue/matkapaivakirja");
   return { status: "success", result: null };
 }
 
@@ -260,6 +261,14 @@ const clockField = z
     return clock;
   });
 
+// Left empty, or missing from a form opened before the site was updated
+const optionalClockField = z
+  .string()
+  .trim()
+  .nullish()
+  .transform((value) => value || null)
+  .pipe(clockField.nullable());
+
 const airfieldField = z
   .string()
   .trim()
@@ -277,6 +286,8 @@ const legSchema = z.object({
   arrival: airfieldField,
   takeoff: clockField,
   landing: clockField,
+  offBlock: optionalClockField,
+  onBlock: optionalClockField,
   landings: z.number().int("Laskujen määrä on kokonaisluku").min(0).max(99, "Liian monta laskua"),
   personsOnBoard: z.number().int().min(1, "Henkilöitä vähintään 1").max(6, "Henkilöitä enintään 6"),
   purposeCode: z.string().trim().toUpperCase().min(1, "Valitse lennon tarkoitus"),
@@ -395,7 +406,14 @@ export async function logFlights(
   }
   const legName = (i: number) => (legs.length > 1 ? `Lento ${i + 1}: ` : "");
   for (const [i, leg] of legs.entries()) {
-    const problem = legTimeError(leg.takeoff, leg.landing);
+    const problem =
+      legTimeError(leg.takeoff, leg.landing) ??
+      blockTimeError({
+        offBlock: leg.offBlock ?? "",
+        takeoff: leg.takeoff,
+        landing: leg.landing,
+        onBlock: leg.onBlock ?? "",
+      });
     if (problem) {
       return { status: "error", error: `${legName(i)}${problem}` };
     }
@@ -501,7 +519,7 @@ export async function logFlights(
       error:
         error instanceof FlightSheetWriteError
           ? error.message
-          : "Lentojen tallennus epäonnistui. Lentopäiväkirjan taulukkoon ei saatu yhteyttä.",
+          : "Lentojen tallennus epäonnistui. Matkapäiväkirjan taulukkoon ei saatu yhteyttä.",
     };
   }
 
@@ -510,10 +528,11 @@ export async function logFlights(
   try {
     if (claimName) await claimSheetName(session.user.id, sheetName);
     await pool.query(
-      `INSERT INTO flight_log_web_entries (id, user_id, registration)
-       SELECT unnest($1::uuid[]), $2, $3
+      `INSERT INTO flight_log_web_entries (id, user_id, registration, off_block, on_block)
+       SELECT leg.id, $2, $3, leg.off_block, leg.on_block
+       FROM unnest($1::uuid[], $4::time[], $5::time[]) AS leg (id, off_block, on_block)
        ON CONFLICT (id) DO NOTHING`,
-      [ids, session.user.id, registration]
+      [ids, session.user.id, registration, legs.map((leg) => leg.offBlock), legs.map((leg) => leg.onBlock)]
     );
   } catch (error) {
     log.error("Recording logged flights failed", { err: error });
@@ -524,7 +543,7 @@ export async function logFlights(
   }
 
   await syncFlightSheets(session.user.fullName || "jäsen", { wait: true });
-  revalidatePath("/jasenalue/lentopaivakirja");
+  revalidatePath("/jasenalue/matkapaivakirja");
   revalidatePath("/admin/lennot");
   return { status: "success", result: { ids: inputs.map((i) => i.id), sheetName, nameMatched } };
 }
@@ -571,12 +590,12 @@ export async function undoFlight(id: string): Promise<ActionResult> {
       error:
         error instanceof FlightSheetWriteError
           ? error.message
-          : "Kumoaminen epäonnistui. Lentopäiväkirjan taulukkoon ei saatu yhteyttä.",
+          : "Kumoaminen epäonnistui. Matkapäiväkirjan taulukkoon ei saatu yhteyttä.",
     };
   }
 
   await syncFlightSheets(session.user.fullName || "jäsen", { wait: true });
-  revalidatePath("/jasenalue/lentopaivakirja");
+  revalidatePath("/jasenalue/matkapaivakirja");
   revalidatePath("/admin/lennot");
   return { status: "success", result: null };
 }
@@ -641,7 +660,7 @@ export async function setFlightStatus(
     error =
       caught instanceof FlightSheetWriteError
         ? caught.message
-        : "Tilan tallennus epäonnistui. Lentopäiväkirjan taulukkoon ei saatu yhteyttä.";
+        : "Tilan tallennus epäonnistui. Matkapäiväkirjan taulukkoon ei saatu yhteyttä.";
   }
   if (changes.length > 0) {
     try {
@@ -667,7 +686,7 @@ export async function setFlightStatus(
   // Sync either way: after a refusal the page then shows what changed
   await syncFlightSheets(access.user.fullName || "ylläpito", { wait: true });
   revalidatePath("/admin/lennot");
-  revalidatePath("/jasenalue/lentopaivakirja");
+  revalidatePath("/jasenalue/matkapaivakirja");
   if (error) {
     return { status: "error", error };
   }
@@ -918,12 +937,12 @@ export async function savePaperPage(
     error =
       caught instanceof FlightSheetWriteError
         ? caught.message
-        : "Sivun tallennus epäonnistui. Lentopäiväkirjan taulukkoon ei saatu yhteyttä.";
+        : "Sivun tallennus epäonnistui. Matkapäiväkirjan taulukkoon ei saatu yhteyttä.";
   }
 
   await syncFlightSheets(access.user.fullName || "ylläpito", { wait: true });
   revalidatePath("/admin/lennot");
-  revalidatePath("/jasenalue/lentopaivakirja");
+  revalidatePath("/jasenalue/matkapaivakirja");
   if (error) {
     return { status: "error", error };
   }

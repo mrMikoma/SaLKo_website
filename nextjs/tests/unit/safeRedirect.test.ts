@@ -18,7 +18,7 @@ describe("the page to return to after logging in", () => {
 
 describe("the page the login page returns to", () => {
   test("is the path it was given", () => {
-    expect(returnPath("/jasenalue/lentopaivakirja/uusi")).toBe("/jasenalue/lentopaivakirja/uusi");
+    expect(returnPath("/jasenalue/matkapaivakirja/uusi")).toBe("/jasenalue/matkapaivakirja/uusi");
     expect(returnPath("/admin/laskut?nakyma=luonnokset")).toBe("/admin/laskut?nakyma=luonnokset");
   });
 

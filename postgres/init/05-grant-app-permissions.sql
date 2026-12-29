@@ -60,5 +60,5 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
   applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 REVOKE ALL ON schema_migrations FROM :app_user;
-INSERT INTO schema_migrations (filename, checksum) VALUES ('023_lapl_tmg_price.sql', 'init')
+INSERT INTO schema_migrations (filename, checksum) VALUES ('024_flight_block_times.sql', 'init')
 ON CONFLICT (filename) DO NOTHING;

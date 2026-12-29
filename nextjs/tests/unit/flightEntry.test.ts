@@ -11,6 +11,7 @@ import {
 } from "@/utilities/flightSheetParser";
 import { flightRowFormats, flightRowFormulaCells, formulaSeparator } from "@/utilities/flightSheetTemplate";
 import {
+  blockTimeError,
   crossesMidnight,
   legTimeError,
   minutesBetween,
@@ -58,6 +59,21 @@ describe("form input", () => {
     expect(legTimeError("14:30", "14:30")).toBe("Lentoonlähtö- ja laskuaika ovat samat");
     expect(legTimeError("06:00", "15:00")).toBe("Lento olisi yli 8 tuntia: tarkista ajat");
     expect(legTimeError("14:30", "")).toBe("Anna lentoonlähtö- ja laskuaika, esim. 14.05");
+  });
+
+  test("block times are optional and go around the flight", () => {
+    const leg = { offBlock: "", takeoff: "14.05", landing: "14.45", onBlock: "" };
+    expect(blockTimeError(leg)).toBeNull();
+    expect(blockTimeError({ ...leg, offBlock: "1355" })).toBeNull();
+    expect(blockTimeError({ ...leg, offBlock: "14.05", onBlock: "14.45" })).toBeNull();
+    expect(blockTimeError({ ...leg, offBlock: "14.10" })).toContain("off-block");
+    expect(blockTimeError({ ...leg, onBlock: "14.40" })).toContain("on-block");
+    expect(blockTimeError({ ...leg, onBlock: "15.7" })).toContain("14.05");
+    // Before the flight's own times are typed there is nothing to compare with
+    expect(blockTimeError({ offBlock: "13.55", takeoff: "", landing: "", onBlock: "" })).toBeNull();
+    // Across midnight
+    expect(blockTimeError({ offBlock: "23.55", takeoff: "00.05", landing: "00.30", onBlock: "00.35" })).toBeNull();
+    expect(blockTimeError({ offBlock: "23.20", takeoff: "23.30", landing: "23.55", onBlock: "00.05" })).toBeNull();
   });
 
   test("legs of the same day that overlap", () => {

@@ -55,7 +55,7 @@ const revalidateInvoices = () => {
   revalidatePath("/admin/laskut", "layout");
   revalidatePath("/admin/laskutus", "layout");
   revalidatePath("/jasenalue/laskut", "layout");
-  revalidatePath("/jasenalue/lentopaivakirja");
+  revalidatePath("/jasenalue/matkapaivakirja");
 };
 
 const pgCode = (error: unknown) => (error as { code?: string })?.code;

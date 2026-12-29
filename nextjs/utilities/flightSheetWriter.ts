@@ -58,7 +58,7 @@ async function withAircraftLock<T>(
     } catch (error) {
       if ((error as { code?: string }).code === "55P03") {
         throw new FlightSheetWriteError(
-          "Lentopäiväkirjaan tallennetaan juuri toista lentoa. Yritä hetken päästä uudelleen."
+          "Matkapäiväkirjaan tallennetaan juuri toista lentoa. Yritä hetken päästä uudelleen."
         );
       }
       throw error;
@@ -68,7 +68,7 @@ async function withAircraftLock<T>(
       [registration]
     );
     if (tab.rowCount === 0) {
-      throw new FlightSheetWriteError(`Koneelle ${registration} ei ole lentopäiväkirjaa`);
+      throw new FlightSheetWriteError(`Koneelle ${registration} ei ole matkapäiväkirjaa`);
     }
     const result = await work({
       sheetName: tab.rows[0].sheet_name,

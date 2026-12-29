@@ -77,7 +77,7 @@ const FlightLogTasks = async ({ billing }: { billing: boolean }) => {
 
   return (
     <section className="bg-white rounded-lg shadow p-6 text-gray-900">
-      <h2 className="text-xl font-semibold mb-4">Lentopäiväkirja</h2>
+      <h2 className="text-xl font-semibold mb-4">Matkapäiväkirja</h2>
       <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {tasks.map((task) => (
           <li key={task.label}>

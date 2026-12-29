@@ -21,6 +21,16 @@ module.exports = {
   // 50 for the photos behind dark overlays (components/backdrop.tsx), 75 for
   // the rest. Only listed qualities are served.
   images: { qualities: [50, 75] },
+  async redirects() {
+    return [
+      // The aircraft's log was called Lentopäiväkirja until 12/2026
+      {
+        source: "/jasenalue/lentopaivakirja/:path*",
+        destination: "/jasenalue/matkapaivakirja/:path*",
+        permanent: true,
+      },
+    ];
+  },
   // Basic protection on every page: no framing by other sites (clickjacking),
   // no content-type guessing, no full URLs sent to other sites (a password
   // reset link carries its token in the URL), and HTTPS only for a year once a

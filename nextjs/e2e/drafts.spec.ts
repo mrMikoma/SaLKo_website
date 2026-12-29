@@ -33,7 +33,7 @@ test.describe("member", () => {
   test.use({ storageState: accounts.user?.storageState });
 
   test("a flight being entered comes back after a reload", async ({ page }) => {
-    await page.goto("/jasenalue/lentopaivakirja/uusi");
+    await page.goto("/jasenalue/matkapaivakirja/uusi");
     await page.getByLabel("Lentoonlähtö", { exact: true }).fill("10.05");
     await page.getByLabel("Lasku", { exact: true }).fill("10.50");
 

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { DateTime } from "luxon";
 import { logFlights, undoFlight } from "@/utilities/flightLogs";
 import {
+  blockTimeError,
   crossesMidnight,
   legTimeError,
   minutesBetween,
@@ -34,6 +35,8 @@ interface Leg {
   arrival: string;
   takeoff: string;
   landing: string;
+  offBlock: string;
+  onBlock: string;
   landings: number;
   personsOnBoard: number;
   purposeCode: string;
@@ -63,7 +66,8 @@ const isEmptyEntry = (draft: EntryDraft | null) =>
   !draft ||
   (!draft.otherPilot.trim() &&
     draft.legs.every(
-      (leg) => !leg.takeoff && !leg.landing && !leg.remarks.trim() && !leg.fuel && !leg.oil && !leg.meter
+      (leg) =>
+        !leg.takeoff && !leg.landing && !leg.offBlock && !leg.onBlock && !leg.remarks.trim() && !leg.fuel && !leg.oil && !leg.meter
     ));
 
 const HOME = "EFSA";
@@ -96,6 +100,8 @@ const FlightEntryForm = ({ options, today, yesterday }: FlightEntryFormProps) =>
     arrival: HOME,
     takeoff: "",
     landing: "",
+    offBlock: "",
+    onBlock: "",
     landings: 1,
     personsOnBoard: previous?.personsOnBoard ?? 1,
     purposeCode: previous?.purposeCode ?? defaultPurpose,
@@ -130,7 +136,8 @@ const FlightEntryForm = ({ options, today, yesterday }: FlightEntryFormProps) =>
       setFlightDate(kept.flightDate);
       setRole(kept.role);
       setOtherPilot(kept.otherPilot);
-      setLegs(kept.legs);
+      // A draft from before the block times were added doesn't have them
+      setLegs(kept.legs.map((leg) => ({ ...leg, offBlock: leg.offBlock ?? "", onBlock: leg.onBlock ?? "" })));
     },
     isEmptyEntry
   );
@@ -161,6 +168,7 @@ const FlightEntryForm = ({ options, today, yesterday }: FlightEntryFormProps) =>
   const timeProblems = legs.map((leg) =>
     normalizeClock(leg.takeoff) && normalizeClock(leg.landing) ? legTimeError(leg.takeoff, leg.landing) : null
   );
+  const blockProblems = legs.map(blockTimeError);
   const legMinutes = legs.map((leg, i) =>
     timeProblems[i] ? null : minutesBetween(leg.takeoff, leg.landing)
   );
@@ -176,7 +184,7 @@ const FlightEntryForm = ({ options, today, yesterday }: FlightEntryFormProps) =>
     setError(null);
     for (const [i, leg] of legs.entries()) {
       const legName = legs.length > 1 ? `Lento ${i + 1}: ` : "";
-      const problem = legTimeError(leg.takeoff, leg.landing);
+      const problem = legTimeError(leg.takeoff, leg.landing) ?? blockTimeError(leg);
       if (problem) {
         setError(`${legName}${problem}`);
         return;
@@ -207,6 +215,8 @@ const FlightEntryForm = ({ options, today, yesterday }: FlightEntryFormProps) =>
           arrival: leg.arrival,
           takeoff: leg.takeoff,
           landing: leg.landing,
+          offBlock: leg.offBlock,
+          onBlock: leg.onBlock,
           landings: leg.landings,
           personsOnBoard: leg.personsOnBoard,
           purposeCode: leg.purposeCode,
@@ -259,7 +269,7 @@ const FlightEntryForm = ({ options, today, yesterday }: FlightEntryFormProps) =>
         className="bg-white rounded-xl shadow-lg p-4 sm:p-6 space-y-5 text-gray-900 scroll-mt-24 focus:outline-none"
       >
         <div role="status">
-          <h2 className="text-xl font-bold">Tallennettu lentopäiväkirjaan</h2>
+          <h2 className="text-xl font-bold">Tallennettu matkapäiväkirjaan</h2>
           <p className="text-gray-700 mt-1">
             {saved.legs.length === 1 ? "1 lento" : `${saved.legs.length} lentoa`},{" "}
             {registration}, {DateTime.fromISO(flightDate).toFormat("d.M.yyyy")}. Nimesi
@@ -267,7 +277,7 @@ const FlightEntryForm = ({ options, today, yesterday }: FlightEntryFormProps) =>
           </p>
           {!saved.nameMatched && (
             <p className="mt-3 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-sm text-amber-900">
-              Nimi {saved.sheetName} on jo lentopäiväkirjassa, eikä sitä ole vielä yhdistetty sinuun.
+              Nimi {saved.sheetName} on jo matkapäiväkirjassa, eikä sitä ole vielä yhdistetty sinuun.
               Laskuttaja yhdistää sen tarkistaessaan lennon. Siihen asti lento ei näy Omissa
               lennoissasi.
             </p>
@@ -309,7 +319,7 @@ const FlightEntryForm = ({ options, today, yesterday }: FlightEntryFormProps) =>
             {isPending ? "Kumotaan…" : "Kumoa viimeisin"}
           </button>
           <Link
-            href="/jasenalue/lentopaivakirja"
+            href="/jasenalue/matkapaivakirja"
             className="min-h-11 px-5 rounded-lg inline-flex items-center justify-center text-sblue font-medium hover:underline"
           >
             Omat lennot
@@ -499,11 +509,13 @@ const FlightEntryForm = ({ options, today, yesterday }: FlightEntryFormProps) =>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                 {(
                   [
+                    ["offBlock", "Off-block"],
                     ["takeoff", "Lentoonlähtö"],
                     ["landing", "Lasku"],
+                    ["onBlock", "On-block"],
                   ] as const
                 ).map(([field, label]) => (
                   <div key={field}>
@@ -543,6 +555,10 @@ const FlightEntryForm = ({ options, today, yesterday }: FlightEntryFormProps) =>
                   : minutes !== null
                     ? `Ilmassa ${formatMinutes(minutes)}${crossesMidnight(leg.takeoff, leg.landing) ? " · yli puolenyön" : ""}`
                     : "Ilmassa –"}
+              </p>
+              <p className={`text-sm ${blockProblems[index] ? "text-red-700" : "text-gray-600"}`} aria-live="polite">
+                {blockProblems[index] ??
+                  "Off-block ja on-block ovat omaa lentopäiväkirjaasi varten. Ne voi jättää tyhjiksi, eivätkä ne vaikuta laskutukseen."}
               </p>
 
               <div className="flex flex-wrap gap-6">

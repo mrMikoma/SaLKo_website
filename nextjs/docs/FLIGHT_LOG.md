@@ -1,6 +1,6 @@
 # Flight log
 
-How the flight log works as of October 2026. `FLIGHT_LOG_PLAN.md` describes the whole plan, and which parts are still to come; `FLIGHT_LOG_SETUP.md` connects an environment to a Google Sheet, starting from the empty template `lentopaivakirja-pohja.xlsx`. The feature only runs where `FEATURE_FLIGHT_LOG` is on (`utilities/features.ts`): in dev, in local development and in tests, not yet in production.
+How the flight log works as of October 2026. `FLIGHT_LOG_PLAN.md` describes the whole plan, and which parts are still to come; `FLIGHT_LOG_SETUP.md` connects an environment to a Google Sheet, starting from the empty template `matkapaivakirja-pohja.xlsx`. The feature only runs where `FEATURE_FLIGHT_LOG` is on (`utilities/features.ts`): in dev, in local development and in tests, not yet in production.
 
 ## The model
 
@@ -62,7 +62,7 @@ The first three are set on `/admin/lennot` (below) or in the sheet. A row with o
 6. Records the run in `sheet_sync_runs` (the last 200 are kept). A tab that fails doesn't stop the others; the run is an error naming the tab. A failure inside a tab's transaction is rolled back first, so its real cause is shown and the sync lock is always released.
 
 It runs in three ways:
-- when `/admin/lennot` or `/jasenalue/lentopaivakirja` opens and the copy is more than 10 minutes old (`ensureFreshSync`);
+- when `/admin/lennot` or `/jasenalue/matkapaivakirja` opens and the copy is more than 10 minutes old (`ensureFreshSync`);
 - from the **Synkronoi nyt** button;
 - after a pilot name is matched to a member;
 - after a member enters or undoes a flight.
@@ -85,12 +85,13 @@ A training flight without a student is not an issue: on a solo flight the studen
 
 ## Entering flights on the website
 
-`/jasenalue/lentopaivakirja/uusi` (`LOG_OWN_FLIGHT`) is one screen for a day's flights on one aircraft. The paper book stays the master: the form is for pilots who want their flights in the sheet before the biller copies the book.
+`/jasenalue/matkapaivakirja/uusi` (`LOG_OWN_FLIGHT`) is one screen for a day's flights on one aircraft. The paper book stays the master: the form is for pilots who want their flights in the sheet before the biller copies the book.
 
 - **Who:** the member is the PIC, or the student with the instructor as the other pilot. The other pilot is typed as written in the sheet, with the names already in it as suggestions.
 - **Date:** Tänään and Eilen chips or any date within the last year, never one in the future (Finnish time). Older flights go to the biller.
 - **Legs:** "+ Seuraava lento samana päivänä" adds a leg that starts where the last one landed, with the same purpose. Times take `1405`, `14.05`, `14,05` or `14:05` (minutes always with two digits), and "Nyt" fills in the current Finnish time. Hour meter, fuel, oil and remarks are optional.
 - **Times are checked** in the form and again on the server (`legTimeError` in `utilities/flightFormInput.ts`): equal times, a landing in the future, legs of the day that overlap, and a leg over 8 hours are refused. A landing earlier than the takeoff is after midnight when the leg stays under 8 hours (23:30 → 00:20); otherwise it is a typo (14:30 → 14:10), which the sheet's formula would turn into negative time and billing into a credit.
+- **Block times:** off-block and on-block are optional, for the pilot's own logbook (lentopäiväkirja). They go into `flight_log_web_entries` with the entry, not into the sheet, and billing doesn't use them. The pilots of the flight see them in their own flights. When given, off-block must be at or before the takeoff and on-block at or after the landing (`blockTimeError`).
 - **As a student** the purpose must be a training one, since the student pays for those; choosing "Oppilaana" switches the legs to the first one.
 - **Footer:** total time, and an estimate for billed purposes at the aircraft's price with the equipment fee today (`aircraft_rates`).
 
@@ -137,7 +138,7 @@ On `/admin/lennot` (`MANAGE_FLIGHT_LOG`), the biller ticks the rows that match t
 6. Writes only the Tila cells, as plain text, and records each change in `flight_status_changes` with the admin and the time. The table shows the latest one under the status while the sheet still has that Tila.
 7. Syncs, also after a refusal, so the reloaded page shows what changed.
 
-**Korjattava** asks what is wrong. The reason goes into `flight_status_changes.note`, shows under the status, and the pilot sees it with the flight on `/jasenalue/lentopaivakirja`, with a request to tell the biller the correction. Putting more than 10 flights back to Kirjattu at once asks first.
+**Korjattava** asks what is wrong. The reason goes into `flight_status_changes.note`, shows under the status, and the pilot sees it with the flight on `/jasenalue/matkapaivakirja`, with a request to tell the biller the correction. Putting more than 10 flights back to Kirjattu at once asks first.
 
 **Pilot names** ("Lentäjien nimet" on `/admin/lennot`) lists every name the biller hasn't decided on. **Yhdistä** with a member (shown with their email, as two accounts can share a name; deactivated and anonymised accounts aren't offered) or with **Ei jäsen**, for a guest pilot or a former member: their flights are billed under the name at the non-member price, and the name leaves the list. **Poista yhdistys** and **Poista merkintä** make the name undecided again, so billing waits for it; before, removing a match silently made the name a non-member. Deleting a member removes their matches the same way (`016_pilot_alias_member_delete.sql`). When two members write their names the same way, have them use distinct names in the sheet and match each.
 
@@ -189,7 +190,7 @@ OH-CON starts at 186 / 300 €/h (3,10 / 5,00 €/min) and OH-386 at 100 / 200 �
 **Output:**
 - CSV of every line, or one row per payer (`?taso=maksajat`), in Finnish Excel format, for the accounting software;
 - printable summaries, one page per payer (`/admin/laskutus/[id]/tuloste`);
-- members see their closed periods, with lines and whether they are paid, on `/jasenalue/lentopaivakirja` (`VIEW_OWN_BILLING`), linked to their invoices on `/jasenalue/laskut`.
+- members see their closed periods, with lines and whether they are paid, on `/jasenalue/matkapaivakirja` (`VIEW_OWN_BILLING`), linked to their invoices on `/jasenalue/laskut`.
 
 **Settings** (`/admin/laskutus/asetukset`): the equipment-fee members per season, the free hour, and who pays for each purpose. Prices per aircraft from a date are on `/admin/hinnasto`, with the rest of the price list.
 
@@ -224,8 +225,8 @@ The admin front page has a flight-log panel when the feature is on: the sync, fl
 - **`/admin/lennot/tuonti`:** a page of the paper book into the sheet (above).
 - **`/admin/laskutus`**, **`/admin/laskutus/[id]`** (with `/csv` and `/tuloste`) and **`/admin/laskutus/asetukset`:** billing (above).
 - **`/admin/tilastot`** (with `/xlsx`): statistics (above).
-- **`/jasenalue/lentopaivakirja`:** the member's own flights, as PIC or as the second pilot or student, by month, with this year's total, and their bills from closed periods. Linked from the user menu ("Lentopäiväkirja") when the feature is on.
-- **`/jasenalue/lentopaivakirja/uusi`:** the entry form above.
+- **`/jasenalue/matkapaivakirja`:** the member's own flights, as PIC or as the second pilot or student, by month, with this year's total, and their bills from closed periods. Linked from the user menu ("Matkapäiväkirja") when the feature is on.
+- **`/jasenalue/matkapaivakirja/uusi`:** the entry form above.
 
 ## Development and tests
 
