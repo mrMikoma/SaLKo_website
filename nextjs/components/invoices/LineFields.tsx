@@ -22,12 +22,15 @@ const BLANK: LineForm = { description: "", quantity: "1", unit: "kpl", unitPrice
 const LineFields = ({
   presets,
   onAdd,
+  onTyped,
   disabled = false,
   idPrefix,
 }: {
   presets: InvoicePreset[];
   // Resolves false to keep the typed line, e.g. when saving it failed
   onAdd: (line: LineForm) => void | Promise<boolean>;
+  // The line typed but not added yet, or null when there is none
+  onTyped?: (line: LineForm | null) => void;
   disabled?: boolean;
   idPrefix: string;
 }) => {
@@ -39,10 +42,15 @@ const LineFields = ({
   const unitCents = parseEuros(line.unitPrice);
   const amount = quantity !== null && unitCents !== null ? lineAmount(quantity, unitCents) : null;
 
+  const change = (next: LineForm) => {
+    setLine(next);
+    onTyped?.(next.description.trim() || next.unitPrice.trim() ? next : null);
+  };
+
   const pick = (index: string) => {
     const preset = presets[Number(index)];
     if (!preset) return;
-    setLine({ ...line, description: preset.description, unit: preset.unit, unitPrice: centsToText(preset.unitCents) });
+    change({ ...line, description: preset.description, unit: preset.unit, unitPrice: centsToText(preset.unitCents) });
     setError(null);
   };
 
@@ -52,7 +60,7 @@ const LineFields = ({
     if (unitCents === null) return setError("Hinta ei kelpaa, esim. 60 tai 3,10");
     setError(null);
     const kept = await onAdd(line);
-    if (kept !== false) setLine(BLANK);
+    if (kept !== false) change(BLANK);
   };
 
   // Laid out by its own width: it sits both in a wide form and in a side panel
@@ -92,7 +100,7 @@ const LineFields = ({
           <input
             id={`${idPrefix}-description`}
             value={line.description}
-            onChange={(e) => setLine({ ...line, description: e.target.value })}
+            onChange={(e) => change({ ...line, description: e.target.value })}
             disabled={disabled}
             maxLength={200}
             className={fieldClassName}
@@ -106,7 +114,7 @@ const LineFields = ({
             id={`${idPrefix}-quantity`}
             inputMode="decimal"
             value={line.quantity}
-            onChange={(e) => setLine({ ...line, quantity: e.target.value })}
+            onChange={(e) => change({ ...line, quantity: e.target.value })}
             disabled={disabled}
             className={fieldClassName}
           />
@@ -118,7 +126,7 @@ const LineFields = ({
           <input
             id={`${idPrefix}-unit`}
             value={line.unit}
-            onChange={(e) => setLine({ ...line, unit: e.target.value })}
+            onChange={(e) => change({ ...line, unit: e.target.value })}
             disabled={disabled}
             maxLength={10}
             className={fieldClassName}
@@ -132,7 +140,7 @@ const LineFields = ({
             id={`${idPrefix}-price`}
             inputMode="decimal"
             value={line.unitPrice}
-            onChange={(e) => setLine({ ...line, unitPrice: e.target.value })}
+            onChange={(e) => change({ ...line, unitPrice: e.target.value })}
             disabled={disabled}
             className={fieldClassName}
           />

@@ -122,9 +122,16 @@ test("drafts sent together from the list; one without email is issued for printi
 
   await page.goto("/admin/laskut/uusi");
   await page.getByLabel("Otsikko").fill(batch);
+  // The button says what is missing
+  const create = page.getByRole("button", { name: "Luo luonnokset" });
+  const missing = page.locator("form").getByRole("alert");
+  await create.click();
+  await expect(missing).toHaveText("Lisää laskulle vähintään yksi rivi.");
+  // A typed row counts without pressing "Lisää rivi"
   await page.getByLabel("Selite").fill("Avain yhdistyksen tiloihin");
   await page.getByLabel("À-hinta €").fill("25");
-  await page.getByRole("button", { name: "Lisää rivi" }).click();
+  await create.click();
+  await expect(missing).toHaveText("Valitse, kenelle lasku tehdään.");
   await page.getByLabel("Hae nimellä tai sähköpostilla").fill(accounts.user!.email);
   await page.getByRole("checkbox", { name: /E2E user/ }).check();
   // Someone outside the member list, with no email address
