@@ -29,10 +29,10 @@ for (const path of publicPages) {
 }
 
 for (const path of ["/jasenalue/profiili", "/jasenalue/matkapaivakirja", "/admin"]) {
-  test(`${path} sends anonymous visitors to the login page`, async ({ page }) => {
+  test(`${path} sends anonymous visitors to the login on the front page`, async ({ page }) => {
     await page.goto(path);
-    await expect(page).toHaveURL(`/auth/kirjaudu?paluu=${encodeURIComponent(path)}`);
-    await expect(page.getByRole("heading", { level: 1, name: "Kirjaudu sisään" })).toBeVisible();
+    await expect(page).toHaveURL(`/?paluu=${encodeURIComponent(path)}`);
+    await expect(page.getByRole("dialog").getByRole("heading", { name: "Kirjaudu jäsenalueelle" })).toBeVisible();
   });
 }
 
@@ -45,10 +45,11 @@ test("addresses only bots ask for get a bare 404, not a page or the login", asyn
   }
 });
 
-test("the login page isn't counted in the statistics", async ({ request }) => {
-  const send = (url: string) =>
-    request.post("/api/umami/api/send", { data: { type: "event", payload: { url } } });
-  const login = await send("/auth/kirjaudu");
+test("the login isn't counted in the statistics", async ({ request, baseURL }) => {
+  const login = await request.post("/api/umami/api/send", {
+    headers: { referer: `${baseURL}/?paluu=%2Fadmin` },
+    data: { type: "event", payload: { url: "/" } },
+  });
   expect([login.status(), await login.json()]).toEqual([200, {}]);
 });
 

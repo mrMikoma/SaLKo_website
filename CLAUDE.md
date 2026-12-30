@@ -43,7 +43,7 @@ Playwright e2e tests live in `nextjs/e2e/` (config: `nextjs/playwright.config.ts
 
 A manual run of Checks runs all of them on its branch.
 
-- `smoke.spec.ts` checks that every public page renders an `h1`, that protected routes send anonymous visitors to the login page, and that the login dialog opens.
+- `smoke.spec.ts` checks that every public page renders an `h1`, that protected routes send anonymous visitors to the login on the front page, and that the navbar's login opens.
 - Every test fails on an uncaught page error or a `console.error` (auto fixture in `e2e/fixtures.ts`), so import `test`/`expect` from `./fixtures`, not from `@playwright/test`.
 - `auth.setup.ts` creates three credentials accounts in the local database, `e2e-user@salko.invalid` (member), `e2e-admin@salko.invalid` (admin) and `e2e-treasurer@salko.invalid` (member and treasurer), all with password `E2e-local-pass1!`. It logs in as each and saves the sessions to `nextjs/playwright/.auth/{user,admin,treasurer}.json` for `member.spec.ts`, `admin.spec.ts`, `treasurer.spec.ts` and the flight-log specs. It only writes to a database on localhost or a Docker bridge address (172.16.0.0/12). For any other database, set `E2E_USER_EMAIL`/`E2E_USER_PASSWORD`, `E2E_ADMIN_EMAIL`/`E2E_ADMIN_PASSWORD` and `E2E_TREASURER_EMAIL`/`E2E_TREASURER_PASSWORD` in `nextjs/.env` to existing accounts, or those specs are skipped.
 - A dev server already listening on :3000 is reused. In a worktree, when another checkout's server owns :3000, run `PORT=3001 NEXTAUTH_URL=http://localhost:3001 bun run test:e2e` so the tests hit this tree's code. Without `NEXTAUTH_URL`, NextAuth builds `proxy.ts`'s redirects from the `.env` value, `http://localhost:3000`, and the redirect tests fail with `ERR_CONNECTION_REFUSED`.
@@ -155,7 +155,7 @@ An offline-capable, tickable aircraft checklist for phones: content in `nextjs/d
 
 ### Umami Analytics
 
-Proxied through the Next.js app (`/api/umami/script` and `/api/umami/api/send`) to avoid ad-blockers. The tracker posts events to `<data-host-url>/api/send`, and `data-host-url` is `/api/umami`, hence the doubled `api`. The send proxy passes on the visitor's IP headers, which Umami needs to count visitors, and leaves out the login pages (`/auth/*`), which bots trying `/admin` land on. The `UmamiProvider` component injects the script tag only when `NEXT_PUBLIC_UMAMI_WEBSITE_ID` is set.
+Proxied through the Next.js app (`/api/umami/script` and `/api/umami/api/send`) to avoid ad-blockers. The tracker posts events to `<data-host-url>/api/send`, and `data-host-url` is `/api/umami`, hence the doubled `api`. The send proxy passes on the visitor's IP headers, which Umami needs to count visitors, and leaves out the login (`/?paluu=…`), which bots trying `/admin` land on, and `/auth/*`. The `UmamiProvider` component injects the script tag only when `NEXT_PUBLIC_UMAMI_WEBSITE_ID` is set.
 
 ## Environment Variables
 

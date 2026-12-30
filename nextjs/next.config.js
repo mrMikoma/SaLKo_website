@@ -33,6 +33,8 @@ module.exports = {
         destination: "/jasenalue/matkapaivakirja/:path*",
         permanent: true,
       },
+      // The login was a page of its own until 12/2026; ?paluu= comes along
+      { source: "/auth/kirjaudu", destination: "/", permanent: false },
     ];
   },
   // Basic protection on every page: no framing by other sites (clickjacking),
