@@ -19,7 +19,7 @@ test.describe("logging in", () => {
 
   test("from a member page's login, the member goes on to that page", async ({ page }) => {
     await page.goto("/jasenalue/profiili");
-    await expect(page).toHaveURL(/\/auth\/kirjaudu\?paluu=/);
+    await expect(page).toHaveURL(/\/\?paluu=/);
     await expect(page.getByText("Sivu on vain jäsenille")).toBeVisible();
     await logIn(page);
     await expect(page).toHaveURL("/jasenalue/profiili");
@@ -42,8 +42,16 @@ test("a refused Google login says why, with the password login under it", async 
   await expect(page.locator("main").getByRole("textbox", { name: "Salasana" })).toBeVisible();
 });
 
-test("a cancelled Google login comes back to the login page with a note", async ({ page }) => {
-  await page.goto("/auth/kirjaudu?error=OAuthCallbackError");
+test("closing the login leaves the visitor on the front page", async ({ page }) => {
+  await page.goto("/admin");
+  const dialog = page.getByRole("dialog", { name: "Kirjaudu sisään" });
+  await dialog.getByRole("button", { name: "Sulje" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL("/");
+});
+
+test("a cancelled Google login comes back to the login with a note", async ({ page }) => {
+  await page.goto("/?error=OAuthCallbackError");
   await expect(page.getByRole("alert").filter({ hasText: "Google-kirjautuminen keskeytyi" })).toBeVisible();
 });
 
@@ -51,7 +59,7 @@ test.describe("member", () => {
   test.skip(!user, "no member account: set E2E_USER_* or use a local database");
   test.use({ storageState: user?.storageState });
 
-  test("the login page sends a logged-in member straight on", async ({ page }) => {
+  test("the login sends a logged-in member straight on, also from its old address", async ({ page }) => {
     await page.goto("/auth/kirjaudu?paluu=%2Fkalusto");
     await expect(page).toHaveURL("/kalusto");
   });
@@ -77,7 +85,7 @@ test.describe("an ended session", () => {
   test.afterAll(() => query("DELETE FROM users WHERE email = $1", [EMAIL]));
 
   test("a save after the session ended offers a login and keeps the form", async ({ page }) => {
-    await page.goto("/auth/kirjaudu?paluu=%2Fjasenalue%2Fprofiili");
+    await page.goto("/?paluu=%2Fjasenalue%2Fprofiili");
     await page.getByRole("textbox", { name: "Sähköposti" }).fill(EMAIL);
     await page.getByRole("textbox", { name: "Salasana" }).fill(PASSWORD);
     await page.getByRole("button", { name: "Kirjaudu sisään" }).click();
@@ -92,7 +100,7 @@ test.describe("an ended session", () => {
     await expect(page.getByText("Istuntosi on päättynyt. Kirjaudu sisään uudelleen.")).toBeVisible();
     const notice = page.getByRole("alert").filter({ hasText: "Kirjaudu sisään uudessa välilehdessä" });
     const login = notice.getByRole("link", { name: /Kirjaudu sisään/ });
-    await expect(login).toHaveAttribute("href", "/auth/kirjaudu?paluu=%2Fjasenalue%2Fprofiili");
+    await expect(login).toHaveAttribute("href", "/?paluu=%2Fjasenalue%2Fprofiili");
     await expect(login).toHaveAttribute("target", "_blank");
     await expect(page.getByLabel("Asuinkunta")).toHaveValue("Istunto-testi");
   });

@@ -312,11 +312,11 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     },
   },
 
-  // Where Auth.js sends a refused or failed login: app/auth/kirjaudu (with
-  // ?error= for a Google login that was cancelled or failed) and app/auth/virhe
-  // (?error=AccessDenied for an account the signIn callback refuses)
+  // Where Auth.js sends a refused or failed login: the front page, which opens
+  // the login (with ?error= for a Google login that was cancelled or failed),
+  // and app/auth/virhe
   pages: {
-    signIn: "/auth/kirjaudu",
+    signIn: "/",
     error: "/auth/virhe",
   },
 

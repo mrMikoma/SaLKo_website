@@ -103,7 +103,7 @@ Each one is small and goes through CI. 1 and 2 matter most, because together the
 
 ### PR 3 `fix/login-flows` (F4, F6, F7, F8, F12, F15, F17)
 - **Login pages:** Auth.js's pages are now real.
-  - `/auth/kirjaudu` is the login as a page. It reads `?paluu=`, or Auth.js's `callbackUrl` (only its path is kept, `returnPath()` in `utilities/safeRedirect.ts`). It explains a Google login that was cancelled or failed (`?error=`), and sends a member who is already logged in straight on.
+  - (Since 12/2026 this login opens over the front page instead, `/?paluu=<path>`; the old address leads there.) `/auth/kirjaudu` is the login as a page. It reads `?paluu=`, or Auth.js's `callbackUrl` (only its path is kept, `returnPath()` in `utilities/safeRedirect.ts`). It explains a Google login that was cancelled or failed (`?error=`), and sends a member who is already logged in straight on.
   - `/auth/virhe` explains a refused login in Finnish, with the password login under it. `AccessDenied` is for an account outside the club's Workspace or a deactivated one; `Unavailable` means the database failed during a Google login, and the `signIn` callback redirects there instead of answering "not a club account".
 - **Outage at login:** a database error in `authorize()` throws `LoginUnavailable`, and the form says "Kirjautuminen ei juuri nyt onnistu palvelinhäiriön vuoksi…" instead of "wrong password". It isn't counted as a failed attempt.
 - **Back to the page:**

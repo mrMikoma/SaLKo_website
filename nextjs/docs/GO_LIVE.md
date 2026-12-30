@@ -322,7 +322,7 @@ What `dev` holds after A2:
 - [ ] The public pages answer 200 through Cloudflare (the loop in stage A's "Check").
 - [ ] `/kerho/hinnasto`, `/kerho/jasenyys`, `/kerho/hallit` and `/koulutus` show the same prices as before the release.
 - [ ] `/admin/hinnasto` opens for an admin; the admin menu has no Lennot, Laskutus, Laskut or Tilastot.
-- [ ] Logging in works with Google and with a password; a wrong password says so, and `/auth/kirjaudu?paluu=/kalusto` returns to `/kalusto`.
+- [ ] Logging in works with Google and with a password; a wrong password says so, and `/?paluu=/kalusto` returns to `/kalusto`.
 - [ ] The METAR widget shows a current report.
 - [ ] Grafana's **SaLKo Overview** is all green.
 - [ ] `dig +short TXT google._domainkey.savonlinnanlentokerho.fi @1.1.1.1` prints the key, and Aloita todennus succeeded.

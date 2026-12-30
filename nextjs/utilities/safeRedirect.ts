@@ -11,7 +11,7 @@ export function safeRedirect(value: unknown): string {
 }
 
 /**
- * Where the login page sends the member back to: `?paluu=` (a path, from
+ * Where the login on the front page sends the member back to: `?paluu=` (a path, from
  * proxy.ts or the navbar), or Auth.js's own `callbackUrl`, which is a full
  * address. Of an address only the path and query are kept, so it can't lead
  * to another site. The login pages themselves lead to the front page, so a

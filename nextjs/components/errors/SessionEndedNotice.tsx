@@ -29,7 +29,7 @@ export default function SessionEndedNotice() {
         </p>
         <div className="flex gap-2 shrink-0">
           <a
-            href={`/auth/kirjaudu?paluu=${encodeURIComponent(pathname)}`}
+            href={`/?paluu=${encodeURIComponent(pathname)}`}
             target="_blank"
             rel="noopener"
             className="inline-flex items-center min-h-11 px-5 rounded-lg bg-sred-dark text-swhite font-semibold hover:bg-sred-dark/90"
