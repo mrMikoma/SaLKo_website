@@ -385,8 +385,15 @@ describe("rows that aren't read as flights", () => {
   });
 });
 
+test("characters the database refuses are left out of what the sheet has", () => {
+  const [flight] = parseFlightSheet(sheet(flightRow({ 1: "M.Meikä\u0000läinen", 16: "a\u0007b\uD800 \u{1F6E9}" }))).flights;
+  expect(flight.picName).toBe("M.Meikäläinen");
+  expect(flight.remarks).toBe("ab \u{1F6E9}");
+  expect(JSON.stringify(flight.raw)).not.toMatch(/u0000|ud800/i);
+});
+
 describe("flights entered on the site under a name decided for someone else", () => {
-  const MEMBER = { userId: "u-matti", fullName: "Matti Meikäläinen" };
+  const MEMBER = { userId: "u-matti", fullName: "Matti Meikäläinen", loggedName: null as string | null };
   // The member flew as PIC under M.Meikäläinen, and as a student under their full name
   const flights = parseFlightSheet(
     sheet(
@@ -417,6 +424,13 @@ describe("flights entered on the site under a name decided for someone else", ()
     ]);
   });
 
+  test("the name written then still counts after the member changes theirs", () => {
+    const renamed = new Map([[ID_A, { userId: "u-matti", fullName: "Toinen Nimi", loggedName: "M.Meikäläinen" }]]);
+    const owners: Parameters<typeof issuesWith>[0] = [["M.Meikäläinen", { userId: null, fullName: null }]];
+    expect(issuesWith(owners, renamed)).toHaveLength(1);
+    expect(issuesWith(owners, new Map([[ID_A, { ...renamed.get(ID_A)!, loggedName: null }]]))).toEqual([]);
+  });
+
   test("nothing once the name is the member's, or while nobody has decided on it", () => {
     expect(issuesWith([["M.Meikäläinen", { userId: "u-matti", fullName: "Matti Meikäläinen" }]])).toEqual([]);
     // An undecided name is unknown_pilot's to report
@@ -430,6 +444,6 @@ describe("flights entered on the site under a name decided for someone else", ()
     ];
     expect(issuesWith(owners, new Map())).toEqual([]);
     // Another member's flight, entered by this one: not one of the member's own names
-    expect(issuesWith(owners, new Map([[ID_B, { userId: "u-other", fullName: "Olli Muu" }]]))).toEqual([]);
+    expect(issuesWith(owners, new Map([[ID_B, { userId: "u-other", fullName: "Olli Muu", loggedName: null }]]))).toEqual([]);
   });
 });

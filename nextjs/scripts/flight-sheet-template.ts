@@ -1,4 +1,4 @@
-// Writes the empty flight log spreadsheet (docs/lentopaivakirja-pohja.xlsx)
+// Writes the empty flight log spreadsheet (docs/matkapaivakirja-pohja.xlsx)
 // from utilities/flightSheetTemplate.ts. Run from nextjs/:
 //
 //   bun run flight-sheet:template                      OH-CON's tab
@@ -11,7 +11,7 @@ import path from "path";
 import { buildFlightSheetTemplate } from "@/utilities/flightSheetTemplate";
 import { writeXlsx } from "@/utilities/xlsx";
 
-const [tab = "OH-CON Matkapäiväkirja", output = "docs/lentopaivakirja-pohja.xlsx"] =
+const [tab = "OH-CON Matkapäiväkirja", output = "docs/matkapaivakirja-pohja.xlsx"] =
   process.argv.slice(2);
 const file = path.resolve(process.cwd(), output);
 writeFileSync(file, writeXlsx(buildFlightSheetTemplate(tab)));

@@ -68,7 +68,7 @@ test("logs under a name that is already in the log, without taking it", async ({
     `INSERT INTO pilot_aliases (name_key, name, user_id)
      VALUES ('eadmin', 'E.admin', NULL), ('e2eadmin', 'E2E admin', NULL)`
   );
-  await page.goto("/jasenalue/lentopaivakirja/uusi");
+  await page.goto("/jasenalue/matkapaivakirja/uusi");
   await page.getByRole("button", { name: "OH-TST" }).click();
   await page.getByLabel("Lentopäivä").fill(flightDate);
   await page.getByLabel("Lentoonlähtö", { exact: true }).fill("10.00");
@@ -77,8 +77,8 @@ test("logs under a name that is already in the log, without taking it", async ({
 
   // Saved under the name, and the member is told the biller will match it
   const saved = page.getByRole("status");
-  await expect(saved.getByText("Tallennettu lentopäiväkirjaan")).toBeVisible();
-  await expect(saved.getByText(/Nimi E\.admin on jo lentopäiväkirjassa, eikä sitä ole vielä yhdistetty sinuun/)).toBeVisible();
+  await expect(saved.getByText("Tallennettu matkapäiväkirjaan")).toBeVisible();
+  await expect(saved.getByText(/Nimi E\.admin on jo matkapäiväkirjassa, eikä sitä ole vielä yhdistetty sinuun/)).toBeVisible();
   // The name stays as it was
   const aliases = await query("SELECT user_id FROM pilot_aliases WHERE name_key = 'eadmin'");
   expect(aliases).toEqual([{ user_id: null }]);
@@ -102,7 +102,7 @@ test("logs a day's flights and undoes them", async ({ page, context }) => {
   // From the user menu to the form
   await page.goto("/");
   await page.getByRole("button", { name: "Jäsenalue" }).click();
-  await page.getByRole("menuitem", { name: "Lentopäiväkirja" }).click();
+  await page.getByRole("menuitem", { name: "Matkapäiväkirja" }).click();
   await page.getByRole("link", { name: "+ Kirjaa lento" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Kirjaa lento" })).toBeVisible();
 
@@ -113,6 +113,11 @@ test("logs a day's flights and undoes them", async ({ page, context }) => {
   await first.getByLabel("Minne").fill("EFJO");
   await first.getByLabel("Lentoonlähtö", { exact: true }).fill("1005");
   await first.getByLabel("Lasku", { exact: true }).fill("10.45");
+  // Off-block after the takeoff is pointed out; the second leg has no block times
+  await first.getByLabel("Off-block", { exact: true }).fill("10.10");
+  await expect(first.getByText("Tarkista off-block-aika")).toBeVisible();
+  await first.getByLabel("Off-block", { exact: true }).fill("9.55");
+  await first.getByLabel("On-block", { exact: true }).fill("10.50");
   await first.getByRole("button", { name: "MAT", exact: true }).click();
   // A decimal with a comma, as Finns type it
   await first.getByText("Tuntimittari, tankkaus, öljy, huomiot").click();
@@ -130,16 +135,17 @@ test("logs a day's flights and undoes them", async ({ page, context }) => {
 
   await page.getByRole("button", { name: "Tallenna 2 lentoa" }).click();
   const saved = page.getByRole("status");
-  await expect(saved.getByText("Tallennettu lentopäiväkirjaan")).toBeVisible();
+  await expect(saved.getByText("Tallennettu matkapäiväkirjaan")).toBeVisible();
   await expect(saved.getByText("E.admin")).toBeVisible();
   await expect(page.getByText("EFSA–EFJO 10:05–10:45 MAT")).toBeVisible();
   await expect(page.getByText("EFJO–EFSA 11:10–11:50 MAT")).toBeVisible();
 
   // Synced right away: the flights are in the pilot's own list
   const ownFlights = await context.newPage();
-  await ownFlights.goto("/jasenalue/lentopaivakirja");
+  await ownFlights.goto("/jasenalue/matkapaivakirja");
   const month = ownFlights.getByRole("heading", { name: monthHeading });
   await expect(month).toContainText("2 lentoa · 1:20");
+  await expect(ownFlights.getByText("Off-block 09.55 · On-block 10.50 · yhteensä 0:55")).toHaveCount(1);
   await ownFlights.close();
   // The fuel went into the sheet as the number 1.5, not as text or a date
   const fuel = await query(
@@ -157,12 +163,12 @@ test("logs a day's flights and undoes them", async ({ page, context }) => {
   await page.getByRole("button", { name: "Kumoa viimeisin" }).click();
   await expect(page.getByRole("button", { name: "Tallenna lento" })).toBeVisible();
 
-  await page.goto("/jasenalue/lentopaivakirja");
+  await page.goto("/jasenalue/matkapaivakirja");
   await expect(page.getByRole("heading", { name: monthHeading })).toHaveCount(0);
 });
 
 test("refuses a landing typed before the takeoff", async ({ page }) => {
-  await page.goto("/jasenalue/lentopaivakirja/uusi");
+  await page.goto("/jasenalue/matkapaivakirja/uusi");
   await page.getByRole("button", { name: "OH-TST" }).click();
   await page.getByLabel("Lentopäivä").fill(flightDate);
   await page.getByLabel("Lentoonlähtö", { exact: true }).fill("14.30");
@@ -181,7 +187,7 @@ test("refuses a landing typed before the takeoff", async ({ page }) => {
 });
 
 test("saving again after a lost connection doesn't add the flight twice", async ({ page, browserErrors }) => {
-  await page.goto("/jasenalue/lentopaivakirja/uusi");
+  await page.goto("/jasenalue/matkapaivakirja/uusi");
   await page.getByRole("button", { name: "OH-TST" }).click();
   await page.getByLabel("Lentopäivä").fill(flightDate);
   await page.getByLabel("Lentoonlähtö", { exact: true }).fill("15.00");
@@ -189,7 +195,7 @@ test("saving again after a lost connection doesn't add the flight twice", async 
 
   // The save reaches the server and the sheet, but the answer never comes back
   await page.route(
-    "**/jasenalue/lentopaivakirja/uusi",
+    "**/jasenalue/matkapaivakirja/uusi",
     async (route) => {
       if (route.request().method() !== "POST") return route.fallback();
       await route.fetch();
@@ -203,7 +209,7 @@ test("saving again after a lost connection doesn't add the flight twice", async 
   await expect(page.getByLabel("Lentoonlähtö", { exact: true })).toHaveValue("15.00");
 
   await page.getByRole("button", { name: "Tallenna lento" }).click();
-  await expect(page.getByRole("status").getByText("Tallennettu lentopäiväkirjaan")).toBeVisible();
+  await expect(page.getByRole("status").getByText("Tallennettu matkapäiväkirjaan")).toBeVisible();
   const rows = await query(
     `SELECT f.id FROM sheet_flights f
      JOIN flight_log_web_entries w ON w.id = f.id

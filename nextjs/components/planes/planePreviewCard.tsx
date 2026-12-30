@@ -37,7 +37,8 @@ const PlanePreviewCard = ({ plane, type, preload = false }: PlanePreviewCardProp
               preload={preload}
               className="object-cover group-hover:scale-105 transition-all duration-500"
             />
-            <div className="absolute inset-0 bg-sblack/20"></div>
+            {/* Dark behind the text, clear over the aircraft */}
+            <div className="absolute inset-0 bg-gradient-to-r from-sblack/80 via-sblack/40 to-transparent"></div>
           </>
         ) : (
           <div className="absolute inset-0 bg-sblued/40"></div>

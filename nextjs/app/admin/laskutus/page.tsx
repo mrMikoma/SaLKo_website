@@ -11,6 +11,7 @@ import { SHEET_ZONE } from "@/utilities/flightSheetParser";
 import { getBillingOverview, PeriodSummary } from "@/utilities/billingData";
 import { euros } from "@/utilities/billing";
 import { formatDateTime, formatFullDate } from "@/utilities/flightFormat";
+import FlightsOutsidePeriods from "@/components/billing/FlightsOutsidePeriods";
 import NewPeriodForm from "@/components/billing/NewPeriodForm";
 
 export const metadata = {
@@ -77,6 +78,8 @@ export default async function BillingPage() {
       </div>
 
       <NewPeriodForm suggestion={nextPeriod(periods)} />
+
+      <FlightsOutsidePeriods />
 
       <div className="bg-white rounded-lg shadow overflow-x-auto">
         {periods.length === 0 ? (

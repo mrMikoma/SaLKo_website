@@ -2,13 +2,20 @@ import { randomBytes } from "crypto";
 
 /**
  * Builds an email as raw MIME text for the Gmail API (utilities/mail.ts):
- * a plain-text body and an optional HTML one, in UTF-8. Header values lose
+ * a plain-text body and an optional HTML one, in UTF-8, with the images the
+ * HTML shows (cid:) and files attached. Header values lose
  * their line breaks, so a name or subject can't add headers of its own.
  */
 
 export interface Mailbox {
   address: string;
   name?: string | null;
+}
+
+export interface MimeFile {
+  filename: string;
+  contentType: string;
+  content: Buffer;
 }
 
 export interface MimeMessage {
@@ -18,6 +25,9 @@ export interface MimeMessage {
   subject: string;
   text: string;
   html?: string | null;
+  // Images in the HTML, as <img src="cid:…">
+  images?: (MimeFile & { cid: string })[];
+  attachments?: MimeFile[];
   date?: Date;
 }
 
@@ -71,8 +81,9 @@ export function formatMailbox({ address, name }: Mailbox): string {
 }
 
 /** Base64 in lines of 76 characters */
-function base64Body(text: string): string {
-  const encoded = Buffer.from(text.replace(/\r?\n/g, CRLF)).toString("base64");
+function base64Body(content: string | Buffer): string {
+  const bytes = typeof content === "string" ? Buffer.from(content.replace(/\r?\n/g, CRLF)) : content;
+  const encoded = bytes.toString("base64");
   return encoded.match(/.{1,76}/g)?.join(CRLF) ?? "";
 }
 
@@ -109,19 +120,54 @@ export function buildMime(
       base64Body(body),
     ].join(CRLF);
 
-  if (!message.html) {
-    return [...headers, part("text/plain", message.text)].join(CRLF) + CRLF;
-  }
-  return (
-    [
-      ...headers,
-      `Content-Type: multipart/alternative; boundary="${boundary}"`,
+  const file = ({ filename, contentType, content }: MimeFile, disposition: string[]) => {
+    // Our own names: letters, digits, dots and hyphens need no encoding
+    const name = filename.replace(/[^\w.-]/g, "_");
+    return [
+      `Content-Type: ${oneLine(contentType)}; name="${name}"`,
+      "Content-Transfer-Encoding: base64",
+      ...disposition.map((line) => line.replace("%", `filename="${name}"`)),
       "",
-      `--${boundary}`,
-      part("text/plain", message.text),
-      `--${boundary}`,
-      part("text/html", message.html),
-      `--${boundary}--`,
-    ].join(CRLF) + CRLF
-  );
+      base64Body(content),
+    ].join(CRLF);
+  };
+  // Parts nested in one another need boundaries of their own
+  const multipart = (kind: string, parts: string[], suffix = "") => {
+    const mark = `${boundary}${suffix}`;
+    return [
+      `Content-Type: multipart/${kind}; boundary="${mark}"`,
+      "",
+      ...parts.flatMap((body) => [`--${mark}`, body]),
+      `--${mark}--`,
+    ].join(CRLF);
+  };
+
+  let body = part("text/plain", message.text);
+  if (message.html) {
+    const html = part("text/html", message.html);
+    const images = message.images ?? [];
+    body = multipart("alternative", [
+      body,
+      images.length === 0
+        ? html
+        : multipart(
+            "related",
+            [
+              html,
+              ...images.map((image) =>
+                file(image, [`Content-ID: <${image.cid.replace(/[^\w.@-]/g, "")}>`, "Content-Disposition: inline; %"])
+              ),
+            ],
+            "-r"
+          ),
+    ]);
+  }
+  if (message.attachments?.length) {
+    body = multipart(
+      "mixed",
+      [body, ...message.attachments.map((item) => file(item, ["Content-Disposition: attachment; %"]))],
+      "-m"
+    );
+  }
+  return [...headers, body].join(CRLF) + CRLF;
 }

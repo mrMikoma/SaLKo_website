@@ -1,6 +1,7 @@
 import Link from "next/link";
 import connectionPool from "@/utilities/db";
 import { getLatestSyncRuns } from "@/utilities/flightLogData";
+import { UNCHECKED } from "@/utilities/flightReviewSql";
 import { getBillingOverview } from "@/utilities/billingData";
 import { INTRO_FLIGHT_DAYS_PER_YEAR } from "@/utilities/flightStats";
 import { thisYear } from "@/utilities/statsData";
@@ -17,10 +18,7 @@ const FlightLogTasks = async ({ billing }: { billing: boolean }) => {
     connectionPool.query(
       `SELECT
          (SELECT count(*)::int FROM sheet_flights f
-          WHERE f.missing_since IS NULL
-            AND (f.status IS NULL OR lower(trim(f.status)) NOT IN
-                 ('tarkistettu', 'laskutettu', 'ei laskuteta', 'maksettu'))
-            AND NOT EXISTS (SELECT 1 FROM billing_lines b WHERE b.flight_id = f.id)) AS unchecked,
+          WHERE f.missing_since IS NULL AND ${UNCHECKED}) AS unchecked,
          (SELECT count(*)::int FROM sheet_flight_issues) AS issues,
          (SELECT count(DISTINCT flight_date)::int FROM sheet_flights
           WHERE missing_since IS NULL AND purpose_code = 'ESI'
@@ -77,7 +75,7 @@ const FlightLogTasks = async ({ billing }: { billing: boolean }) => {
 
   return (
     <section className="bg-white rounded-lg shadow p-6 text-gray-900">
-      <h2 className="text-xl font-semibold mb-4">Lentopäiväkirja</h2>
+      <h2 className="text-xl font-semibold mb-4">Matkapäiväkirja</h2>
       <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {tasks.map((task) => (
           <li key={task.label}>

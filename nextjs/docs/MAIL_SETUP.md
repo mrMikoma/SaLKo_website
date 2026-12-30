@@ -14,7 +14,7 @@ The website sends the club's email, starting with bills, from one Google Workspa
 
   A new kind of mail is a new line there; no new account or setup is needed.
 - **The outbox:** every message is first stored in `email_outbox`, then sent through the Gmail API (`utilities/mail.ts`). A message is claimed before it is sent, so a double click can't send it twice.
-- **`/admin/laskutus/viestit`** lists what was sent or tried, with the error and a retry for failed ones, and has a "Lähetä testiviesti itselleni" button. The settings page says whether mail is on.
+- **`/admin/laskutus/viestit`** lists what was sent or tried, with the error and a retry for failed ones, and has a "Lähetä testiviesti" form for any address. The settings page says whether mail is on.
 - **A message is only sent in the `MAIL_MODE` it was stored in** (`email_outbox.queued_mode`). One that failed while mail went to the dev address, or was stored while mail was off, is never retried to the real recipient after `MAIL_MODE` changes: send the bill again from its page instead. A message for an invoice that has since been cancelled isn't sent either.
 - **`MAIL_MODE`** decides where mail goes:
 
@@ -51,9 +51,13 @@ To check a message: open it in Gmail, then **⋮ → Show original**. SPF, DKIM 
 2. Give it a long random password, kept where the board keeps the club's passwords, and turn on 2-Step Verification. Nobody needs to log in to it day to day.
 3. In its Gmail, go to Settings → Forwarding and forward its mail to whoever looks after the website.
    - Replies go to `laskutus@` or `info@`, but bounces (an address that doesn't exist, a full mailbox) and people who ignore Reply-To land in this inbox.
+4. The reply addresses, `laskutus@` and `info@`, have to receive mail from outside the club. The website only names them in Reply-To (`email` and `billingEmail` in `data/contacts.json`); it can't check that they exist.
+   - In the Admin console, search for each address. It is a user, an alias of a user, or a group.
+   - For a group: check who its members are, and under Access settings let **External** post, or replies from members' own addresses bounce.
+   - Test: write to both from an address outside the club, and check that the right people got it.
 
 Two things to know:
-- **Changing the account's password cancels the website's permission.** Google does this for every token with Gmail access. Sending then fails with "lupa ei enää kelpaa"; authorise again (step 4) and update the secret.
+- **Changing the account's password cancels the website's permission.** Google does this for every token with Gmail access. Sending then fails with "lupa ei enää kelpaa"; authorise again (step 4) and update the token in Bitwarden (step 5).
 - A Workspace account sends at most 2,000 messages a day, far more than the club needs.
 
 ## 3. Google Cloud: the OAuth client
@@ -75,13 +79,13 @@ bun run mail:authorize posti@savonlinnanlentokerho.fi
 1. Open the link it prints.
 2. Sign in as the club's mail account and allow sending.
 
-The script checks that the right account signed in, then prints the **refresh token**. Paste it straight into the GitHub secrets (step 5), and don't keep it anywhere else. Locally, mail stays off, so `.env` doesn't need it.
+The script checks that the right account signed in, then prints the **refresh token**. Paste it straight into Bitwarden (step 5), and don't keep it anywhere else. Locally, mail stays off, so `.env` doesn't need it.
 
 ## 5. Secrets
 
-In GitHub, go to Settings → Environments, and add these to **development**:
+The values are in Bitwarden Secrets Manager, never in GitHub secrets. **salko-dev** has these:
 
-| Secret | Value |
+| Name | Value |
 |---|---|
 | `MAIL_FROM` | the club's mail account, e.g. `posti@savonlinnanlentokerho.fi` |
 | `MAIL_REFRESH_TOKEN` | the token from step 4 |
@@ -89,18 +93,21 @@ In GitHub, go to Settings → Environments, and add these to **development**:
 | `MAIL_GMAIL_CLIENT_SECRET` | its secret |
 | `MAIL_REDIRECT_TO` | where kehitys sends all its mail, e.g. your own address |
 
-`deploy-app-dev.yaml` writes them into the app's env with `MAIL_MODE=redirect`. Without `MAIL_REDIRECT_TO`, mail stays off on kehitys.
+`deploy-app-dev.yaml` reads them by their ids and writes them into the app's env with `MAIL_MODE=redirect`. To change one, edit its value in Bitwarden (the id stays) and run **Deploy dev branch** again.
 
 For **production**:
-1. Add the first four secrets to the production environment.
-2. Write them into `deploy-app-prod.yaml` together with `MAIL_MODE=send`, in the PR that takes billing live.
+1. Make an OAuth client in the production project (step 3) and authorise the account with it (step 4).
+2. Add the first four to **salko-prod**.
+3. Put their ids in the Bitwarden step of `deploy-app-prod.yaml` and remove the empty `MAIL_*` lines there, in the PR that takes billing live. The production variable `MAIL_MODE=send` turns mail on.
 
 ## 6. Test
 
-On `/admin/laskutus/viestit`, press **Lähetä testiviesti itselleni**. It goes out as a bill would. On kehitys, it arrives at `MAIL_REDIRECT_TO` with "[Kehitys → your address]" in the subject. Check three things:
+On `/admin/laskutus/viestit`, type an address and press **Lähetä testiviesti**. It goes out as a bill would, to that address also on kehitys, with "[Kehitys]" in the subject. Check three things:
 - From: "Savonlinnan Lentokerho, laskutus" and the account's address;
 - replying goes to `laskutus@`;
 - SPF, DKIM and DMARC pass (step 1).
+
+To test real invoices on kehitys, send them from `/admin/laskut` or an invoice's own page. In `redirect` mode those have a **Testiosoite** field, filled in with `MAIL_REDIRECT_TO`: the invoice gets its number and is issued as usual, but the email goes to the typed address (`email_outbox.redirect_to`), with the real recipient named in the subject. Production has no such field, and a test address sent there anyway is ignored.
 
 ## Bulletins by email
 
@@ -114,10 +121,10 @@ An admin can send a published bulletin from `/admin/bulletins` ("Lähetä sähk�
 
 | Message on the site | Fix |
 |---|---|
-| lupa ei enää kelpaa | The password changed, or the permission was removed. Authorise again (step 4) and update the secret. |
+| lupa ei enää kelpaa | The password changed, or the permission was removed. Authorise again (step 4) and update the token in Bitwarden (step 5). |
 | Gmail API ei ole käytössä | Step 3.1. |
 | OAuth-asiakkaan tunnus tai salaisuus on väärin | Check `MAIL_GMAIL_CLIENT_ID` and `MAIL_GMAIL_CLIENT_SECRET`. |
-| Kerhon sähköpostitiliä ei ole määritetty | A secret is missing from the environment. |
+| Kerhon sähköpostitiliä ei ole määritetty | A value is missing from Bitwarden or from the deploy's list of ids. |
 | Mail goes to spam | DNS (step 1). |
 
 ## Adding a kind of mail

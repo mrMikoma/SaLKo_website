@@ -287,7 +287,7 @@ export function buildFlightLogTab(name: string, formulaRows = 1000): TemplateShe
 // The "Ohje" tab, in Finnish for whoever opens the sheet
 function instructionsTab(aircraftTab: string): TemplateSheet {
   const lines: [string, CellStyle?][] = [
-    ["SaLKo lentopäiväkirja: taulukon pohja", "title"],
+    ["SaLKo matkapäiväkirja: taulukon pohja", "title"],
     [""],
     [`Yksi välilehti per kone. Välilehden nimen pitää olla sama kuin sivuston asetuksissa (nyt "${aircraftTab}").`],
     ["Rivi 1 on otsikot. Sivusto etsii sarakkeet otsikon perusteella: sarakkeita voi siirtää, mutta otsikoita ei saa muuttaa."],

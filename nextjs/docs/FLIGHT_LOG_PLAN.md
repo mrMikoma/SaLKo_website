@@ -148,9 +148,9 @@ Kept: the page shell, the permission names, and one shared airfield picker.
 - **Switch:** it can be turned off in the flight-log settings.
 
 ## 2. Member pages
-- **`/jasenalue`:** a hub linked from the user menu, with links to Profiili, Lentopäiväkirja and Omat yhteenvedot.
-- **`/jasenalue/lentopaivakirja`:** your own flights (matched through the name mapping), grouped by month with totals and their status.
-- **`/jasenalue/lentopaivakirja/uusi`:** one screen, not a wizard.
+- **`/jasenalue`:** a hub linked from the user menu, with links to Profiili, Matkapäiväkirja and Omat yhteenvedot.
+- **`/jasenalue/matkapaivakirja`:** your own flights (matched through the name mapping), grouped by month with totals and their status.
+- **`/jasenalue/matkapaivakirja/uusi`:** one screen, not a wizard.
   - **Prefill:** the aircraft from today's booking, Tänään/Eilen date chips, PIC = you, a student/SIC picker, persons on board.
   - **Route:** EFSA → EFSA by default. Recently used fields come from the sheet (EFPN, EFVR, EFJO, EFRN, JÄÄ, EFMI, …). Most of these are missing from `airfields.json`, and the current ICAO regex rejects `JÄÄ`.
   - **Times:** Lähtö and Lasku are text fields with a "Nyt" button. They accept `1405`, `14.05` and `14:05`. A landing before takeoff offers +1 day.

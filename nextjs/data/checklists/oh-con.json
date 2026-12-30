@@ -1,0 +1,978 @@
+{
+ "id": "oh-con",
+ "aircraft": "OH-CON",
+ "title": "C172N OH-CON",
+ "revision": "2026-12-08",
+ "status": "draft",
+ "statusText": "LUONNOS 8.12.2026 – ei hyväksytty käyttöön",
+ "source": "Lähde: C172N POH 1978; lisälehdet (osa 9) tarkistamatta.",
+ "normal": [
+  {
+   "id": "before-start",
+   "title": "BEFORE START",
+   "entries": [
+    {
+     "item": "Preflight inspection",
+     "response": "COMPLETE"
+    },
+    {
+     "item": "Seats, belts, harnesses",
+     "response": "ADJ / LOCK"
+    },
+    {
+     "item": "Doors",
+     "response": "CLOSED"
+    },
+    {
+     "item": "Brakes",
+     "response": "TEST / SET"
+    },
+    {
+     "item": "Circuit breakers",
+     "response": "CHECK IN"
+    },
+    {
+     "item": "Fuel selector",
+     "response": "BOTH"
+    },
+    {
+     "item": "Avionics, electrics",
+     "response": "OFF"
+    },
+    {
+     "item": "Beacon",
+     "response": "ON"
+    }
+   ]
+  },
+  {
+   "id": "engine-start",
+   "title": "ENGINE START",
+   "entries": [
+    {
+     "item": "Mixture",
+     "response": "RICH"
+    },
+    {
+     "item": "Carb heat",
+     "response": "COLD"
+    },
+    {
+     "item": "Master",
+     "response": "ON"
+    },
+    {
+     "item": "Primer",
+     "response": "AS REQ, LOCK"
+    },
+    {
+     "item": "Throttle",
+     "response": "OPEN 1/8 in"
+    },
+    {
+     "item": "Propeller area",
+     "response": "CLEAR"
+    },
+    {
+     "item": "Ignition",
+     "response": "START"
+    }
+   ]
+  },
+  {
+   "id": "after-start",
+   "title": "AFTER START",
+   "entries": [
+    {
+     "item": "Throttle",
+     "response": "1000 RPM"
+    },
+    {
+     "item": "Oil pressure (30 s, cold 60 s)",
+     "response": "CHECK"
+    },
+    {
+     "item": "Ammeter",
+     "response": "CHECK"
+    },
+    {
+     "item": "Flaps",
+     "response": "UP"
+    },
+    {
+     "item": "Avionics",
+     "response": "ON / SET"
+    },
+    {
+     "item": "ATIS, altimeters",
+     "response": "CHECK / SET"
+    },
+    {
+     "item": "Lights",
+     "response": "AS REQ"
+    },
+    {
+     "item": "Taxi briefing",
+     "response": "DONE"
+    }
+   ]
+  },
+  {
+   "id": "taxi",
+   "title": "TAXI",
+   "entries": [
+    {
+     "item": "Brakes, steering",
+     "response": "CHECK"
+    },
+    {
+     "item": "Flight instruments",
+     "response": "CHECK"
+    }
+   ]
+  },
+  {
+   "id": "run-up",
+   "title": "RUN-UP",
+   "entries": [
+    {
+     "item": "Parking brake",
+     "response": "SET"
+    },
+    {
+     "item": "Fuel selector",
+     "response": "BOTH"
+    },
+    {
+     "item": "Mixture",
+     "response": "RICH (>3000 ft LEAN)"
+    },
+    {
+     "item": "Throttle",
+     "response": "1700 RPM"
+    },
+    {
+     "item": "Magnetos (max 125, diff 50)",
+     "response": "CHECK"
+    },
+    {
+     "item": "Carb heat (RPM drop)",
+     "response": "CHECK"
+    },
+    {
+     "item": "Engine instr., ammeter",
+     "response": "CHECK"
+    },
+    {
+     "item": "Suction",
+     "response": "CHECK"
+    },
+    {
+     "item": "Throttle idle, then",
+     "response": "1000 RPM"
+    }
+   ]
+  },
+  {
+   "id": "before-takeoff",
+   "title": "BEFORE TAKEOFF",
+   "entries": [
+    {
+     "item": "Doors, windows",
+     "response": "CLOSED / LOCKED"
+    },
+    {
+     "item": "Flight controls",
+     "response": "FREE / CORRECT"
+    },
+    {
+     "item": "Flight instruments, altim.",
+     "response": "SET"
+    },
+    {
+     "item": "Trim",
+     "response": "TAKEOFF"
+    },
+    {
+     "item": "Flaps",
+     "response": "SET (normal UP)"
+    },
+    {
+     "item": "Mixture",
+     "response": "SET"
+    },
+    {
+     "item": "Primer",
+     "response": "IN / LOCKED"
+    },
+    {
+     "item": "Magnetos",
+     "response": "BOTH"
+    },
+    {
+     "item": "Throttle friction",
+     "response": "ADJUST"
+    },
+    {
+     "item": "Takeoff briefing",
+     "response": "DONE"
+    },
+    {
+     "divider": "LINE UP"
+    },
+    {
+     "item": "Transponder",
+     "response": "ALT"
+    },
+    {
+     "item": "Pitot heat, lights",
+     "response": "AS REQ"
+    },
+    {
+     "item": "Heading",
+     "response": "CHECK"
+    }
+   ]
+  },
+  {
+   "id": "climb-after-takeoff",
+   "title": "CLIMB / AFTER TAKEOFF",
+   "entries": [
+    {
+     "item": "Flaps",
+     "response": "UP"
+    },
+    {
+     "item": "Climb speed",
+     "response": "70-85 KIAS"
+    },
+    {
+     "item": "Mixture (>3000 ft)",
+     "response": "LEAN max RPM"
+    },
+    {
+     "item": "Lights",
+     "response": "AS REQ"
+    },
+    {
+     "item": "Altimeters",
+     "response": "SET"
+    }
+   ]
+  },
+  {
+   "id": "cruise",
+   "title": "CRUISE",
+   "entries": [
+    {
+     "item": "Power",
+     "response": "2200-2700 RPM"
+    },
+    {
+     "item": "Trim",
+     "response": "ADJUST"
+    },
+    {
+     "item": "Mixture",
+     "response": "LEAN"
+    }
+   ]
+  },
+  {
+   "id": "descent",
+   "title": "DESCENT",
+   "entries": [
+    {
+     "item": "ATIS, altimeters",
+     "response": "CHECK / SET"
+    },
+    {
+     "item": "Radios, nav",
+     "response": "SET"
+    },
+    {
+     "item": "Mixture",
+     "response": "ADJUST"
+    },
+    {
+     "item": "Carb heat",
+     "response": "AS REQ"
+    },
+    {
+     "item": "Approach briefing",
+     "response": "DONE"
+    }
+   ]
+  },
+  {
+   "id": "approach-before-landing",
+   "title": "APPROACH / BEFORE LANDING",
+   "entries": [
+    {
+     "item": "Seats, belts",
+     "response": "SECURE"
+    },
+    {
+     "item": "Fuel selector",
+     "response": "BOTH"
+    },
+    {
+     "item": "Mixture",
+     "response": "RICH"
+    },
+    {
+     "item": "Carb heat",
+     "response": "ON"
+    },
+    {
+     "item": "Lights",
+     "response": "AS REQ"
+    },
+    {
+     "item": "Altimeters",
+     "response": "SET"
+    }
+   ]
+  },
+  {
+   "id": "go-around",
+   "title": "GO-AROUND",
+   "entries": [
+    {
+     "item": "Throttle",
+     "response": "FULL"
+    },
+    {
+     "item": "Carb heat",
+     "response": "COLD"
+    },
+    {
+     "item": "Flaps",
+     "response": "20° at once"
+    },
+    {
+     "item": "Speed",
+     "response": "55 KIAS"
+    },
+    {
+     "item": "Flaps (obstacles clear)",
+     "response": "10°"
+    },
+    {
+     "item": "Flaps (safe alt, 60 KIAS)",
+     "response": "UP"
+    }
+   ]
+  },
+  {
+   "id": "after-landing",
+   "title": "AFTER LANDING",
+   "entries": [
+    {
+     "item": "Flaps",
+     "response": "UP"
+    },
+    {
+     "item": "Carb heat",
+     "response": "COLD"
+    },
+    {
+     "item": "Transponder",
+     "response": "STBY"
+    },
+    {
+     "item": "Pitot heat",
+     "response": "OFF"
+    },
+    {
+     "item": "Lights",
+     "response": "AS REQ"
+    }
+   ]
+  },
+  {
+   "id": "parking",
+   "title": "PARKING",
+   "entries": [
+    {
+     "item": "Parking brake",
+     "response": "SET"
+    },
+    {
+     "item": "Avionics, electrics",
+     "response": "OFF"
+    },
+    {
+     "item": "Mixture",
+     "response": "IDLE CUT-OFF"
+    },
+    {
+     "item": "Ignition",
+     "response": "OFF"
+    },
+    {
+     "item": "Master",
+     "response": "OFF"
+    },
+    {
+     "item": "Control lock",
+     "response": "INSTALL"
+    },
+    {
+     "item": "Cabin air",
+     "response": "CLOSED"
+    }
+   ]
+  }
+ ],
+ "emergency": [
+  {
+   "id": "engine-failure-takeoff-run",
+   "title": "ENGINE FAILURE – TAKEOFF RUN",
+   "entries": [
+    {
+     "item": "Throttle",
+     "response": "IDLE"
+    },
+    {
+     "item": "Brakes",
+     "response": "APPLY"
+    },
+    {
+     "item": "Flaps",
+     "response": "UP"
+    },
+    {
+     "item": "Mixture",
+     "response": "CUT-OFF"
+    },
+    {
+     "item": "Ignition, master",
+     "response": "OFF"
+    }
+   ]
+  },
+  {
+   "id": "engine-failure-after-t-o",
+   "title": "ENGINE FAILURE – AFTER T/O",
+   "entries": [
+    {
+     "item": "Airspeed",
+     "response": "65 (flaps 60)"
+    },
+    {
+     "item": "Mixture",
+     "response": "CUT-OFF"
+    },
+    {
+     "item": "Fuel selector",
+     "response": "OFF"
+    },
+    {
+     "item": "Ignition",
+     "response": "OFF"
+    },
+    {
+     "item": "Flaps",
+     "response": "AS REQ"
+    },
+    {
+     "item": "Master",
+     "response": "OFF"
+    }
+   ]
+  },
+  {
+   "id": "engine-failure-in-flight",
+   "title": "ENGINE FAILURE – IN FLIGHT",
+   "entries": [
+    {
+     "item": "Airspeed",
+     "response": "65 KIAS"
+    },
+    {
+     "item": "Carb heat",
+     "response": "ON"
+    },
+    {
+     "item": "Fuel selector",
+     "response": "BOTH"
+    },
+    {
+     "item": "Mixture",
+     "response": "RICH"
+    },
+    {
+     "item": "Ignition",
+     "response": "BOTH (START if stopped)"
+    },
+    {
+     "item": "Primer",
+     "response": "IN / LOCKED"
+    }
+   ]
+  },
+  {
+   "id": "forced-landing-no-power",
+   "title": "FORCED LANDING – NO POWER",
+   "entries": [
+    {
+     "item": "Airspeed",
+     "response": "65 (flaps 60)"
+    },
+    {
+     "item": "MAYDAY, squawk",
+     "response": "121.5 / 7700"
+    },
+    {
+     "item": "Mixture",
+     "response": "CUT-OFF"
+    },
+    {
+     "item": "Fuel selector, ignition",
+     "response": "OFF"
+    },
+    {
+     "item": "Flaps (40° recomm.)",
+     "response": "AS REQ"
+    },
+    {
+     "item": "Master",
+     "response": "OFF"
+    },
+    {
+     "item": "Doors before touchdown",
+     "response": "UNLATCH"
+    },
+    {
+     "item": "Touchdown",
+     "response": "SLIGHTLY TAIL LOW"
+    },
+    {
+     "item": "Brakes",
+     "response": "HEAVY"
+    }
+   ]
+  },
+  {
+   "id": "precautionary-ldg-power",
+   "title": "PRECAUTIONARY LDG – POWER",
+   "entries": [
+    {
+     "item": "Flaps / speed",
+     "response": "20° / 60"
+    },
+    {
+     "item": "Field",
+     "response": "FLY OVER, flaps UP"
+    },
+    {
+     "item": "Avionics, electrics",
+     "response": "OFF"
+    },
+    {
+     "item": "Final: flaps / speed",
+     "response": "40° / 60"
+    },
+    {
+     "item": "Master",
+     "response": "OFF"
+    },
+    {
+     "item": "Doors",
+     "response": "UNLATCH"
+    },
+    {
+     "item": "Touchdown",
+     "response": "TAIL LOW"
+    },
+    {
+     "item": "Ignition",
+     "response": "OFF"
+    },
+    {
+     "item": "Brakes",
+     "response": "HEAVY"
+    }
+   ]
+  },
+  {
+   "id": "ditching",
+   "title": "DITCHING",
+   "entries": [
+    {
+     "item": "MAYDAY, squawk",
+     "response": "121.5 / 7700"
+    },
+    {
+     "item": "Heavy objects",
+     "response": "SECURE / JETTISON"
+    },
+    {
+     "item": "Strong wind",
+     "response": "INTO WIND"
+    },
+    {
+     "item": "Light wind, swell",
+     "response": "ALONG SWELL"
+    },
+    {
+     "item": "Flaps",
+     "response": "20-40°"
+    },
+    {
+     "item": "Power: 300 ft/min at",
+     "response": "55 KIAS"
+    },
+    {
+     "heading": "(no power: 65 / flaps 10° 60)"
+    },
+    {
+     "item": "Doors",
+     "response": "UNLATCH"
+    },
+    {
+     "item": "Touchdown",
+     "response": "LEVEL, no flare"
+    },
+    {
+     "item": "Face",
+     "response": "CUSHION"
+    },
+    {
+     "item": "Evacuate, then vests",
+     "response": "INFLATE"
+    }
+   ]
+  },
+  {
+   "id": "spin",
+   "title": "SPIN",
+   "entries": [
+    {
+     "item": "Throttle",
+     "response": "IDLE"
+    },
+    {
+     "item": "Ailerons",
+     "response": "NEUTRAL"
+    },
+    {
+     "item": "Rudder",
+     "response": "FULL OPPOSITE, hold"
+    },
+    {
+     "item": "Elevator",
+     "response": "BRISKLY FORWARD"
+    },
+    {
+     "item": "Rotation stops: rudder",
+     "response": "NEUTRAL"
+    },
+    {
+     "item": "Dive",
+     "response": "RECOVER SMOOTHLY"
+    }
+   ]
+  },
+  {
+   "id": "engine-fire-start",
+   "title": "ENGINE FIRE – START",
+   "entries": [
+    {
+     "item": "Cranking",
+     "response": "CONTINUE"
+    },
+    {
+     "item": "If starts: 1700 RPM, then",
+     "response": "SHUT DOWN"
+    },
+    {
+     "item": "If not: throttle",
+     "response": "FULL"
+    },
+    {
+     "item": "Mixture",
+     "response": "CUT-OFF"
+    },
+    {
+     "item": "Cranking",
+     "response": "CONTINUE"
+    },
+    {
+     "item": "Master, ignition, fuel",
+     "response": "OFF"
+    },
+    {
+     "item": "Fire",
+     "response": "EXTINGUISH"
+    }
+   ]
+  },
+  {
+   "id": "engine-fire-in-flight",
+   "title": "ENGINE FIRE – IN FLIGHT",
+   "entries": [
+    {
+     "item": "Mixture",
+     "response": "CUT-OFF"
+    },
+    {
+     "item": "Fuel selector",
+     "response": "OFF"
+    },
+    {
+     "item": "Master",
+     "response": "OFF"
+    },
+    {
+     "item": "Cabin heat/air (not overhead)",
+     "response": "OFF"
+    },
+    {
+     "item": "Airspeed (more if fire stays)",
+     "response": "100 KIAS"
+    },
+    {
+     "item": "Forced landing",
+     "response": "EXECUTE"
+    }
+   ]
+  },
+  {
+   "id": "electrical-fire",
+   "title": "ELECTRICAL FIRE",
+   "entries": [
+    {
+     "item": "Master, avionics",
+     "response": "OFF"
+    },
+    {
+     "item": "Other switches (not ignition)",
+     "response": "OFF"
+    },
+    {
+     "item": "Vents, cabin air/heat",
+     "response": "CLOSED"
+    },
+    {
+     "item": "Extinguisher, then ventilate",
+     "response": "USE"
+    },
+    {
+     "heading": "Fire out, power needed:"
+    },
+    {
+     "item": "Master ON, breakers check",
+     "response": "NO RESET"
+    },
+    {
+     "item": "Radio sw OFF, avionics",
+     "response": "ON"
+    },
+    {
+     "item": "Equipment one at a time",
+     "response": "ON"
+    }
+   ]
+  },
+  {
+   "id": "cabin-fire",
+   "title": "CABIN FIRE",
+   "entries": [
+    {
+     "item": "Master",
+     "response": "OFF"
+    },
+    {
+     "item": "Vents, cabin air/heat",
+     "response": "CLOSED"
+    },
+    {
+     "item": "Extinguisher, then ventilate",
+     "response": "USE"
+    },
+    {
+     "item": "Land",
+     "response": "ASAP"
+    }
+   ]
+  },
+  {
+   "id": "wing-fire",
+   "title": "WING FIRE",
+   "entries": [
+    {
+     "item": "Nav, pitot heat, strobe",
+     "response": "OFF"
+    },
+    {
+     "item": "Sideslip flames away, land",
+     "response": "ASAP"
+    }
+   ]
+  },
+  {
+   "id": "icing",
+   "title": "ICING",
+   "entries": [
+    {
+     "item": "Pitot heat",
+     "response": "ON"
+    },
+    {
+     "heading": "Turn back / change altitude"
+    },
+    {
+     "item": "Cabin heat, defrost",
+     "response": "MAX"
+    },
+    {
+     "item": "RPM",
+     "response": "INCREASE"
+    },
+    {
+     "item": "Carb heat",
+     "response": "AS REQ"
+    },
+    {
+     "item": "Flaps",
+     "response": "KEEP UP"
+    },
+    {
+     "item": "Approach",
+     "response": "65-75 KIAS"
+    }
+   ]
+  },
+  {
+   "id": "electrical-failure",
+   "title": "ELECTRICAL FAILURE",
+   "entries": [
+    {
+     "heading": "OVER-VOLTAGE LIGHT:"
+    },
+    {
+     "item": "Avionics, master (both)",
+     "response": "OFF"
+    },
+    {
+     "item": "Master, then avionics",
+     "response": "ON"
+    },
+    {
+     "item": "Light again: land",
+     "response": "ASAP"
+    },
+    {
+     "heading": "AMMETER DISCHARGE:"
+    },
+    {
+     "item": "Alternator, non-essentials",
+     "response": "OFF"
+    },
+    {
+     "item": "Land",
+     "response": "AS PRACTICAL"
+    }
+   ]
+  },
+  {
+   "id": "rough-engine",
+   "title": "ROUGH ENGINE",
+   "entries": [
+    {
+     "item": "Carb heat",
+     "response": "FULL"
+    },
+    {
+     "item": "Mixture",
+     "response": "ADJUST"
+    },
+    {
+     "item": "Magnetos L / R / BOTH",
+     "response": "CHECK"
+    },
+    {
+     "item": "Oil press. lost + temp rising",
+     "response": "LAND NOW"
+    }
+   ]
+  }
+ ],
+ "speeds": {
+  "title": "SPEEDS KIAS (2300 lb)",
+  "rows": [
+   [
+    "Stall flaps UP / 10° / 40°",
+    "47 / 44 / 41"
+   ],
+   [
+    "Stall 60° bank, flaps UP",
+    "66"
+   ],
+   [
+    "Rotate / climb",
+    "55 / 70-80"
+   ],
+   [
+    "Vx / Vy (sea level)",
+    "59 / 73"
+   ],
+   [
+    "Short field at 50 ft",
+    "59"
+   ],
+   [
+    "Best glide",
+    "65"
+   ],
+   [
+    "Approach flaps UP / 40°",
+    "60-70 / 55-65"
+   ],
+   [
+    "Short field approach",
+    "60"
+   ],
+   [
+    "Va 2300 / 1950 / 1600 lb",
+    "97 / 89 / 80"
+   ],
+   [
+    "Vfe (flaps)",
+    "85"
+   ],
+   [
+    "Vno / Vne",
+    "128 / 160"
+   ],
+   [
+    "Max demo crosswind",
+    "15 kt"
+   ]
+  ]
+ },
+ "limits": {
+  "title": "LIMITS",
+  "rows": [
+   [
+    "Max RPM / static",
+    "2700 / 2280-2400"
+   ],
+   [
+    "Oil pressure min / max",
+    "25 / 100 psi"
+   ],
+   [
+    "Oil temp max",
+    "118 °C"
+   ],
+   [
+    "MTOM",
+    "2300 lb / 1043 kg"
+   ]
+  ],
+  "note": "Sakkaus: etumainen painopiste, teho pois (POH kuva 5-3)."
+ }
+}

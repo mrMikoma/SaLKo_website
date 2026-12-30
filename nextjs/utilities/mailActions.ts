@@ -7,7 +7,7 @@ import { SESSION_ENDED } from "@/utilities/errorText";
 import { hasPermission } from "@/utilities/roles";
 import { isBillingEnabled } from "@/utilities/features";
 import { deliverEmails, DeliveryStatus, queueEmail } from "@/utilities/mail";
-import { MAIL_PURPOSES, mailMode, redirectAddress } from "@/utilities/mailConfig";
+import { MAIL_PURPOSES, mailMode, redirectAddress, REMOVED_ADDRESS, typedAddressSchema } from "@/utilities/mailConfig";
 import { logger } from "@/utilities/logger";
 import type { ActionResult } from "@/utilities/actionResult";
 
@@ -46,14 +46,17 @@ const DELIVERY_TEXT: Record<Exclude<DeliveryStatus, "failed">, string> = {
   skipped: "Viesti on jo lähetetty tai lähdössä.",
 };
 
-/** Sends a test message, as a bill would go, to the admin themself */
-export async function sendTestEmail(): Promise<ActionResult<{ text: string }>> {
+/** Sends a test message, as a bill would go, to the typed address, or to the admin themself */
+export async function sendTestEmail(address = ""): Promise<ActionResult<{ text: string }>> {
   const access = await requireMailAdmin();
   if ("error" in access) return { status: "error", error: access.error };
+  const parsed = typedAddressSchema.safeParse(String(address).trim());
+  if (!parsed.success) return { status: "error", error: parsed.error.issues[0].message };
 
   try {
     const user = await pool.query("SELECT email, full_name FROM users WHERE id = $1", [access.user.id]);
-    const to = user.rows[0];
+    const own = user.rows[0];
+    const to = parsed.data ? { email: parsed.data, full_name: null } : own;
     if (!to?.email) return { status: "error", error: "Tililläsi ei ole sähköpostiosoitetta" };
 
     const { billing, info } = MAIL_PURPOSES;
@@ -73,13 +76,14 @@ export async function sendTestEmail(): Promise<ActionResult<{ text: string }>> {
         "Vastaa tähän viestiin, niin näet, minne vastaus menee. Jos viesti meni roskapostiin, katso docs/MAIL_SETUP.md (SPF, DKIM ja DMARC).",
       ].join("\n"),
       createdBy: access.user.id,
+      redirectTo: parsed.data,
     });
     const [delivery] = await deliverEmails([id]);
     revalidateMail();
     if (delivery.status === "failed") {
       return { status: "error", error: delivery.error ?? "Lähetys epäonnistui" };
     }
-    const where = mode === "redirect" ? redirectAddress() : to.email;
+    const where = parsed.data || (mode === "redirect" ? redirectAddress() : to.email);
     return {
       status: "success",
       result: {
@@ -101,7 +105,7 @@ export async function retryEmail(id: number): Promise<ActionResult<{ text: strin
     // deliverEmails skips these too; this says why
     const stored = (
       await pool.query(
-        `SELECT o.kind, o.queued_mode, i.status AS invoice_status
+        `SELECT o.kind, o.queued_mode, o.to_address, i.status AS invoice_status
          FROM email_outbox o LEFT JOIN invoices i ON i.id = o.invoice_id
          WHERE o.id = $1`,
         [id]
@@ -110,6 +114,9 @@ export async function retryEmail(id: number): Promise<ActionResult<{ text: strin
     if (!stored) return { status: "error", error: "Viestiä ei löytynyt" };
     if (stored.invoice_status === "cancelled") {
       return { status: "error", error: "Lasku on mitätöity, joten viestiä ei lähetetä." };
+    }
+    if (stored.to_address === REMOVED_ADDRESS) {
+      return { status: "error", error: "Vastaanottajan tili on poistettu, joten viestiä ei lähetetä." };
     }
     if (stored.queued_mode !== mailMode()) {
       return {

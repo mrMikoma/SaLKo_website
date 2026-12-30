@@ -8,7 +8,7 @@ import { isBillingEnabled } from "@/utilities/features";
 import { getInvoice, getInvoiceSettings, InvoiceDelivery } from "@/utilities/invoiceData";
 import { invoicePresets } from "@/utilities/invoices";
 import { getPriceList } from "@/utilities/priceList";
-import { MAIL_PURPOSES, mailMode } from "@/utilities/mailConfig";
+import { defaultTestAddress, MAIL_PURPOSES, mailMode } from "@/utilities/mailConfig";
 import { formatDateTime } from "@/utilities/flightFormat";
 import InvoiceDocument, { InvoiceStatusBadge } from "@/components/invoices/InvoiceDocument";
 import {
@@ -18,6 +18,7 @@ import {
   OpenInvoiceActions,
   PaidInvoiceActions,
 } from "@/components/invoices/InvoiceActions";
+import CorrectInvoice from "@/components/invoices/CorrectInvoice";
 import PrintButton from "@/components/billing/PrintButton";
 
 export const metadata = {
@@ -86,7 +87,7 @@ export default async function InvoicePage({ params }: PageProps) {
             <>
               <section className={card}>
                 <h2 className="text-xl font-semibold">Lähetys</h2>
-                <DraftSend invoice={invoice} mailOn={mailMode() !== "off"} />
+                <DraftSend invoice={invoice} mailOn={mailMode() !== "off"} testAddress={defaultTestAddress()} />
               </section>
               <section className={card}>
                 <h2 className="text-xl font-semibold">Vastaanottaja ja tekstit</h2>
@@ -109,7 +110,8 @@ export default async function InvoicePage({ params }: PageProps) {
           {invoice.status === "open" && (
             <section className={card}>
               <h2 className="text-xl font-semibold">Avoin lasku</h2>
-              <OpenInvoiceActions invoice={invoice} />
+              <OpenInvoiceActions invoice={invoice} testAddress={defaultTestAddress()} />
+              {invoice.periodId && <CorrectInvoice id={invoice.id} />}
             </section>
           )}
           {invoice.status === "paid" && (
@@ -118,11 +120,15 @@ export default async function InvoicePage({ params }: PageProps) {
               <PaidInvoiceActions invoice={invoice} />
             </section>
           )}
-          {invoice.status !== "draft" && (
-            <section className={card}>
-              <PrintButton />
-            </section>
-          )}
+          <section className={`${card} flex flex-wrap gap-3 space-y-0`}>
+            <a
+              href={`/admin/laskut/${invoice.id}/pdf`}
+              className="min-h-11 inline-flex items-center px-5 rounded-lg bg-white border border-gray-300 text-gray-800 font-medium hover:bg-gray-50"
+            >
+              Lataa PDF
+            </a>
+            {invoice.status !== "draft" && <PrintButton label="Tulosta" />}
+          </section>
           {invoice.deliveries.length > 0 && (
             <section className={card}>
               <h2 className="text-xl font-semibold">Sähköpostit</h2>

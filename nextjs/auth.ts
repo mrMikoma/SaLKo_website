@@ -8,10 +8,9 @@ import { LoginFormSchema } from "./utilities/definitions";
 import { clientIp } from "./utilities/rateLimit";
 import { WORKSPACE_DOMAIN, workspaceEmail } from "./utilities/googleWorkspace";
 import { logger } from "./utilities/logger";
+import { isLoginBlocked } from "./utilities/blockedLogins";
 import {
-  emailKey,
-  failedLoginsByEmail,
-  failedLoginsByIp,
+  countLoginAttempt,
   loginBlockedFor,
   LoginUnavailable,
   TooManyLoginAttempts,
@@ -72,9 +71,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           log.warn("Password login refused: too many failed attempts");
           throw new TooManyLoginAttempts();
         }
+        const attempt = countLoginAttempt(email, ip);
         const failed = () => {
-          failedLoginsByEmail.hit(emailKey(email));
-          failedLoginsByIp.hit(ip);
           log.info("Password login failed: unknown account or wrong password");
           return null;
         };
@@ -106,11 +104,12 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
           // Block users who only have the "guest" role (data-only entries)
           if (isGuestOnly(user.roles)) {
+            attempt.undo();
             log.info("Password login refused: guest-only account", { userId: user.id });
             return null;
           }
 
-          failedLoginsByEmail.reset(emailKey(email));
+          attempt.succeeded();
 
           // Update last login
           await pool.query(
@@ -132,6 +131,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           };
         } catch (error) {
           // Not counted as a failed attempt: the password may well be right
+          attempt.undo();
           log.error("Password login failed with an error", { err: error });
           throw new LoginUnavailable();
         }
@@ -166,6 +166,13 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
             return false;
           }
 
+          // Without an account: an address or Google account that was removed
+          // from the site doesn't get a new one by logging in
+          if (result.rows.length === 0 && (await isLoginBlocked(email, profile?.sub ?? null))) {
+            log.info("Google login refused: the account was removed");
+            return false;
+          }
+
           if (result.rows.length === 0) {
             // Auto-create user on first Google login
             await pool.query(
@@ -187,7 +194,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
             // Update existing user with Google info
             await pool.query(
               `UPDATE users SET google_id = $1, avatar_url = $2, email_verified = $3, last_login = NOW()
-               WHERE id = $4`,
+               WHERE id = $4 AND deactivated_at IS NULL`,
               [profile?.sub, profile?.picture, true, result.rows[0].id]
             );
             log.info("Google login succeeded", { userId: result.rows[0].id });
@@ -305,11 +312,11 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     },
   },
 
-  // Where Auth.js sends a refused or failed login: app/auth/kirjaudu (with
-  // ?error= for a Google login that was cancelled or failed) and app/auth/virhe
-  // (?error=AccessDenied for an account the signIn callback refuses)
+  // Where Auth.js sends a refused or failed login: the front page, which opens
+  // the login (with ?error= for a Google login that was cancelled or failed),
+  // and app/auth/virhe
   pages: {
-    signIn: "/auth/kirjaudu",
+    signIn: "/",
     error: "/auth/virhe",
   },
 

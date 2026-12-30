@@ -34,7 +34,7 @@ Every P0 and P1 finding is also on `main`, so production has it now.
 
 **F6. During an outage, login says the password is wrong.** `authorize()` catches the database error and returns `null`, so the form shows "Virheellinen sähköpostiosoite tai salasana." (*verified*). Members then try other passwords and contact the admin.
 
-**F7. Protected pages send logged-out visitors to the front page.** `proxy.ts` redirects to `/` with no message, and logging in from there lands on `/` again. A bookmark such as `/jasenalue/lentopaivakirja/uusi`, or a session that ended (30 days, or a password change), loses where the member was going (*verified*: 307 to `/`).
+**F7. Protected pages send logged-out visitors to the front page.** `proxy.ts` redirects to `/` with no message, and logging in from there lands on `/` again. A bookmark such as `/jasenalue/matkapaivakirja/uusi`, or a session that ended (30 days, or a password change), loses where the member was going (*verified*: 307 to `/`).
 
 **F8. The navbar login always lands on the front page.** `<Login />` in `navbar.tsx` and `navbarMobile.tsx` has no `redirectTo`, so logging in from `/kerho/hinnasto` or `/kalusto/OH-CON` leaves that page. Only the calendar's `GuestBanner` passes the current page.
 
@@ -42,7 +42,7 @@ Every P0 and P1 finding is also on `main`, so production has it now.
 
 **F10. Without the database, the public price list shows empty tables.** `getPriceList()` returns an empty list when it fails, so `/kerho/hinnasto` shows the section headings over empty tables (*verified*). `/kerho/jasenyys`, `/kerho/hallit`, `/koulutus` and the invoice presets read the same list. A guest can't tell that anything went wrong.
 
-**F11. Slow pages give no feedback.** There is no `loading.tsx` anywhere. `/admin/lennot`, `/admin/laskutus`, `/admin/laskutus/[id]`, `/admin/tilastot` and `/jasenalue/lentopaivakirja` call `ensureFreshSync()`, which syncs the whole Google Sheet before the page renders whenever the copy is over 10 minutes old. With the real sheet, a click can seem to do nothing for seconds.
+**F11. Slow pages give no feedback.** There is no `loading.tsx` anywhere. `/admin/lennot`, `/admin/laskutus`, `/admin/laskutus/[id]`, `/admin/tilastot` and `/jasenalue/matkapaivakirja` call `ensureFreshSync()`, which syncs the whole Google Sheet before the page renders whenever the copy is over 10 minutes old. With the real sheet, a click can seem to do nothing for seconds.
 
 **F12. An ended session is reported as missing rights.** Server actions answer a missing session with "Ei oikeuksia", "Ei oikeuksia laskutukseen", "Kirjaudu sisään" or "Kirjaudu sisään kirjataksesi lentoja". A member whose session ended is told they have no rights, and nothing offers a way to log in again without losing the form.
 
@@ -103,7 +103,7 @@ Each one is small and goes through CI. 1 and 2 matter most, because together the
 
 ### PR 3 `fix/login-flows` (F4, F6, F7, F8, F12, F15, F17)
 - **Login pages:** Auth.js's pages are now real.
-  - `/auth/kirjaudu` is the login as a page. It reads `?paluu=`, or Auth.js's `callbackUrl` (only its path is kept, `returnPath()` in `utilities/safeRedirect.ts`). It explains a Google login that was cancelled or failed (`?error=`), and sends a member who is already logged in straight on.
+  - (Since 12/2026 this login opens over the front page instead, `/?paluu=<path>`; the old address leads there.) `/auth/kirjaudu` is the login as a page. It reads `?paluu=`, or Auth.js's `callbackUrl` (only its path is kept, `returnPath()` in `utilities/safeRedirect.ts`). It explains a Google login that was cancelled or failed (`?error=`), and sends a member who is already logged in straight on.
   - `/auth/virhe` explains a refused login in Finnish, with the password login under it. `AccessDenied` is for an account outside the club's Workspace or a deactivated one; `Unavailable` means the database failed during a Google login, and the `signIn` callback redirects there instead of answering "not a club account".
 - **Outage at login:** a database error in `authorize()` throws `LoginUnavailable`, and the form says "Kirjautuminen ei juuri nyt onnistu palvelinhäiriön vuoksi…" instead of "wrong password". It isn't counted as a failed attempt.
 - **Back to the page:**

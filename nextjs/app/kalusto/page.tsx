@@ -8,7 +8,7 @@ import { pageMetadata } from "@/utilities/seo";
 export const metadata = pageMetadata({
   title: "Kalusto – kerhon lentokoneet ja purjekoneet",
   description:
-    "Savonlinnan Lentokerhon kalusto: Cessna 172, moottoripurjekone Fournier RF-5, kolme purjekonetta ja kunnostettava Piper Cub. Tekniset tiedot ja kuvat.",
+    "Savonlinnan Lentokerhon kalusto: Cessna 172, moottoripurjekone Fournier RF 5, kolme purjekonetta ja kunnostettava Piper Cub. Tekniset tiedot ja kuvat.",
   path: "/kalusto",
 });
 

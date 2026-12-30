@@ -9,7 +9,9 @@ import {
 } from "@/utilities/invoices";
 
 /**
- * The email that sends an invoice, as plain text and HTML. Every value from
+ * The email that sends an invoice, as plain text and HTML, with the invoice
+ * itself attached as a PDF (utilities/invoicePdf.ts). The HTML is laid out
+ * with tables and inline styles, which Outlook needs too. Every value from
  * the database is escaped in the HTML: names and flight descriptions come
  * from the sheet and from people.
  */
@@ -38,6 +40,10 @@ export interface InvoiceEmailContext {
   footer: string; // the treasurer's note at the end, e.g. about late payment
   url: string | null; // the invoice on the website, for members
 }
+
+// The club's logo travels in the message (utilities/mail.ts), so it shows
+// without loading remote images
+export const LOGO_CID = "salko-logo";
 
 const escapeHtml = (text: string) =>
   text
@@ -86,7 +92,7 @@ export function renderInvoiceEmail(invoice: InvoiceForEmail, context: InvoiceEma
   const text = [
     "Hei,",
     "",
-    `tässä ${issuer.name}:n lasku ${invoice.number}, päivätty ${formatFullDate(invoice.issueDate)}.`,
+    `liitteenä on lasku ${invoice.number} (PDF), päivätty ${formatFullDate(invoice.issueDate)}.`,
     "",
     invoice.title,
     ...(invoice.message ? [invoice.message] : []),
@@ -106,47 +112,81 @@ export function renderInvoiceEmail(invoice: InvoiceForEmail, context: InvoiceEma
     ...(context.footer ? ["", context.footer] : []),
   ].join("\n");
 
-  const cell = "padding:4px 8px;border-bottom:1px solid #e5e7eb;vertical-align:top";
+  const muted = "color:#4b5563";
+  const cell = "padding:8px 0 8px 12px;border-bottom:1px solid #e5e7eb;vertical-align:top";
+  const first = "padding:8px 0;border-bottom:1px solid #e5e7eb;vertical-align:top";
   const right = `${cell};text-align:right;white-space:nowrap`;
-  const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#111827;max-width:640px">
-<p>Hei,</p>
-<p>tässä ${escapeHtml(issuer.name)}:n lasku <strong>${invoice.number}</strong>, päivätty ${formatFullDate(invoice.issueDate)}.</p>
-<h2 style="font-size:18px;margin:16px 0 4px">${escapeHtml(invoice.title)}</h2>
+  const heading = "font-size:16px;line-height:22px;margin:28px 0 6px;color:#162752";
+  const dated = invoice.lines.some((line) => line.lineDate);
+  const table = 'role="presentation" cellpadding="0" cellspacing="0" border="0"';
+  const button = context.url
+    ? `<table ${table} style="margin-top:24px"><tr><td style="background:#003580;border-radius:8px">` +
+      `<a href="${escapeHtml(context.url)}" style="display:inline-block;padding:12px 20px;color:#ffffff;font-weight:bold;text-decoration:none">Avaa lasku kerhon sivuilla</a>` +
+      "</td></tr></table>"
+    : "";
+  const html = `<table ${table} width="100%" style="background:#f3f4f6"><tr><td align="center" style="padding:24px 12px">
+<table ${table} width="100%" style="max-width:600px;background:#ffffff;border:1px solid #e5e7eb;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:23px;color:#111827;text-align:left">
+<tr><td style="background:#162752;padding:16px 24px">
+<table ${table} width="100%"><tr>
+<td width="55" style="padding-right:14px"><img src="cid:${LOGO_CID}" width="55" height="56" alt="" style="display:block;border:0"></td>
+<td style="color:#ffffff;font-size:18px;font-weight:bold">${escapeHtml(issuer.name)}</td>
+<td align="right" style="color:#ffffff;font-size:14px;white-space:nowrap">Lasku<br><strong>${invoice.number}</strong></td>
+</tr></table>
+</td></tr>
+<tr><td style="padding:24px">
+<p style="margin:0 0 12px">Hei,</p>
+<p style="margin:0">liitteenä on lasku <strong>${invoice.number}</strong> (PDF), päivätty ${formatFullDate(invoice.issueDate)}.</p>
+<table ${table} width="100%" style="margin-top:20px;background:#eef3fb"><tr>
+<td style="padding:14px 16px"><span style="font-size:13px;${muted}">Maksettavaa</span><br><strong style="font-size:22px;line-height:30px;white-space:nowrap">${euros(invoice.totalCents)}</strong></td>
+<td style="padding:14px 16px"><span style="font-size:13px;${muted}">Eräpäivä</span><br><strong style="font-size:22px;line-height:30px;white-space:nowrap">${formatFullDate(invoice.dueDate)}</strong></td>
+</tr></table>
+<h2 style="${heading}">Maksutiedot</h2>
+<table ${table} style="font-size:14px">
+${payment
+  .filter(([label]) => label !== "Virtuaaliviivakoodi")
+  .map(
+    ([label, value]) =>
+      `<tr><td style="padding:3px 20px 3px 0;${muted};white-space:nowrap;vertical-align:top">${label}</td>` +
+      `<td style="padding:3px 0;font-weight:bold">${escapeHtml(value)}</td></tr>`
+  )
+  .join("\n")}
+</table>
+${
+  barcode
+    ? `<p style="margin:14px 0 4px;font-size:13px;line-height:19px;${muted}">Virtuaaliviivakoodi: liitä se pankin sovellukseen, niin tiedot täyttyvät itse.</p>
+<p style="margin:0;padding:10px 12px;background:#f3f4f6;font-family:Consolas,Menlo,monospace;font-size:13px;line-height:19px;word-break:break-all">${barcode}</p>`
+    : ""
+}
+<h2 style="${heading}">${escapeHtml(invoice.title)}</h2>
 ${invoice.message ? `<p style="margin:0 0 8px">${htmlText(invoice.message)}</p>` : ""}
-<table style="border-collapse:collapse;width:100%;font-size:14px">
-<thead><tr>
-<th style="${cell};text-align:left">Päivä</th><th style="${cell};text-align:left">Selite</th>
-<th style="${right}">Määrä</th><th style="${right}">Summa</th>
+<table cellpadding="0" cellspacing="0" border="0" width="100%" style="font-size:14px;line-height:20px">
+<thead><tr style="${muted}">
+${dated ? `<th style="${first};text-align:left;font-weight:normal">Päivä</th>` : ""}<th style="${dated ? cell : first};text-align:left;font-weight:normal">Selite</th>
+<th style="${right};font-weight:normal">Määrä</th><th style="${right};font-weight:normal">Summa</th>
 </tr></thead>
 <tbody>
 ${invoice.lines
   .map(
     (line) =>
-      `<tr><td style="${cell};white-space:nowrap">${line.lineDate ? formatFullDate(line.lineDate) : ""}</td>` +
-      `<td style="${cell}">${escapeHtml(line.description)}</td>` +
+      "<tr>" +
+      (dated
+        ? `<td style="${first};white-space:nowrap">${line.lineDate ? formatFullDate(line.lineDate) : ""}</td>`
+        : "") +
+      `<td style="${dated ? cell : first}">${escapeHtml(line.description)}</td>` +
       `<td style="${right}">${escapeHtml(formatQuantity(line.quantity, line.unit))}</td>` +
       `<td style="${right}">${euros(line.amountCents)}</td></tr>`
   )
   .join("\n")}
 </tbody>
-<tfoot><tr><td colspan="3" style="${cell};font-weight:bold">Yhteensä</td><td style="${right};font-weight:bold">${euros(invoice.totalCents)}</td></tr></tfoot>
+<tfoot><tr><td colspan="${dated ? 3 : 2}" style="padding:10px 0;font-weight:bold">Yhteensä</td><td style="padding:10px 0;text-align:right;white-space:nowrap;font-weight:bold">${euros(invoice.totalCents)}</td></tr></tfoot>
 </table>
-<h3 style="font-size:16px;margin:20px 0 4px">Maksutiedot</h3>
-<table style="border-collapse:collapse;font-size:14px">
-${payment
-  .map(
-    ([label, value]) =>
-      `<tr><td style="padding:2px 12px 2px 0;color:#4b5563;white-space:nowrap">${label}</td>` +
-      `<td style="padding:2px 0;font-weight:bold;word-break:break-all">${escapeHtml(value)}</td></tr>`
-  )
-  .join("\n")}
+${button}
+<p style="margin:24px 0 0">Kysyttävää laskusta? Vastaa tähän viestiin tai kirjoita osoitteeseen ${escapeHtml(context.contactEmail)}.</p>
+${context.footer ? `<p style="margin:16px 0 0;font-size:13px;line-height:19px;${muted}">${htmlText(context.footer)}</p>` : ""}
+</td></tr>
+<tr><td style="padding:14px 24px;border-top:1px solid #e5e7eb;font-size:12px;line-height:18px;${muted}">${sender.map(escapeHtml).join(" · ")}</td></tr>
 </table>
-<p style="color:#4b5563;font-size:14px">Käytä maksaessa viitenumeroa. Virtuaaliviivakoodin voi liittää pankin sovellukseen, jolloin tiedot täyttyvät itse.</p>
-${context.url ? `<p><a href="${escapeHtml(context.url)}">Lasku kerhon sivuilla</a></p>` : ""}
-<p>Kysyttävää laskusta? Vastaa tähän viestiin tai kirjoita osoitteeseen ${escapeHtml(context.contactEmail)}.</p>
-<p style="color:#4b5563;font-size:13px">${sender.map(escapeHtml).join("<br>")}</p>
-${context.footer ? `<p style="color:#4b5563;font-size:13px">${htmlText(context.footer)}</p>` : ""}
-</div>`;
+</td></tr></table>`;
 
   return { subject, text, html };
 }

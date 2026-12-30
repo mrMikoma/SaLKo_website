@@ -1,9 +1,7 @@
-// The flag is read per request: the production image is built without it
+// The prices come from the database
 export const dynamic = "force-dynamic";
 
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { isPagesInReviewEnabled } from "@/utilities/features";
 import PageHero from "@/components/pageHero";
 import ContentSection from "@/components/contentSection";
 import contactsData from "@/data/contacts.json";
@@ -20,10 +18,6 @@ export const metadata = pageMetadata({
 });
 
 export default async function Page() {
-  // Waiting for the club members' review: hidden in production until then
-  if (!isPagesInReviewEnabled()) {
-    notFound();
-  }
   const prices = await getPriceList();
 
   const email = contactsData.general.email;

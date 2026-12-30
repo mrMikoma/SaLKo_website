@@ -16,6 +16,7 @@ const KIND: Record<LineKind, string> = {
   credit: "hyvitys",
   adjustment: "korjaus",
   unbilled: "ei laskuteta",
+  charge: "veloitus",
 };
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {

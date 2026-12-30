@@ -12,7 +12,7 @@ How everything waiting in `dev` reaches savonlinnanlentokerho.fi, in three stage
 
 Stage A doesn't depend on B or C and carries security fixes, so it shouldn't wait for them. The flight log, billing, invoices and email stay hidden or off until their stage. Billing has its own switch, `FEATURE_BILLING`, so stage B shows nothing of it: no billing pages, prices, periods or invoices, and no "Laskut" in the members' menu. Stage C waits until the treasurer has confirmed the prices and how billing should work.
 
-**Historiaa and Hallit wait for the club members' review.** They were written from the old website and club records, and they are shown on kehitys for members to read. In production they stay greyed out in the menu, with no page, until the review is done. Then:
+**The history pages wait for the club members' review** (`/kerho/historiaa` and `/kerho/historiaa/lennokkikerho`). They were written from club records, and they are shown on kehitys for members to read. In production they stay greyed out in the menu, with no page, until the review is done. Then:
 1. Fix what the members pointed out, through `dev` as usual.
 2. Set the production variable `FEATURE_PAGES_IN_REVIEW` = `true`.
 3. Redeploy.
@@ -92,8 +92,8 @@ Stage A doesn't depend on B or C and carries security fixes, so it shouldn't wai
 
 ### Check
 
-- [ ] Historiaa and Hallit are greyed out in the Kerho menu, and `/kerho/historiaa` gives the "page doesn't exist yet" page, until the members' review.
-- [ ] The flight log and billing are hidden: logged in as an admin, the Jäsenalue menu has no Lentopäiväkirja or Laskut, the admin nav has no Lennot, Laskutus, Laskut or Tilastot, and `/jasenalue/lentopaivakirja`, `/admin/lennot`, `/admin/tilastot`, `/admin/laskutus` and `/jasenalue/laskut` give the "page doesn't exist" page.
+- [ ] Historiaa and Lennokkikerhon historiaa are greyed out in the Kerho menu, and `/kerho/historiaa` gives the "page doesn't exist yet" page, until the members' review.
+- [ ] The flight log and billing are hidden: logged in as an admin, the Jäsenalue menu has no Matkapäiväkirja or Laskut, the admin nav has no Lennot, Laskutus, Laskut or Tilastot, and `/jasenalue/matkapaivakirja`, `/admin/lennot`, `/admin/tilastot`, `/admin/laskutus` and `/jasenalue/laskut` give the "page doesn't exist" page.
 - [ ] savonlinnanlentokerho.fi opens, and the front page shows the latest bulletins. Existing bulletins are published with their original dates.
 - [ ] Logging in works with Google and with a password. Admins reach `/admin`, and roles are as before.
 - [ ] Booking calendar:
@@ -234,7 +234,7 @@ What `dev` holds after stage A, from the code review in October 2026:
 - [ ] On `/admin/lennot`, the sync succeeds, and its "N lentoa" matches `=COUNT(A3:A)` in the sheet, the number of rows with a date. This year's hours are on `/admin/tilastot`: compare them with the Tilastot tab's row for this year. Go through the issues the sync lists, especially rows whose date can't be read.
 - [ ] Pilot names: on `/admin/lennot` under "Lentäjien nimet", match each name with **Yhdistä** to a member, or to **Ei jäsen** for guest pilots and former members. The list is done when it is empty, and at least every name that pays must be decided before billing.
 - [ ] The Tarkistamatta list holds only flights not yet billed.
-- [ ] A member sees Lentopäiväkirja in the menu, logs a flight, and the flight appears in the sheet. If it was a test, undo it right away with "Kumoa viimeisin" on the confirmation: undo works only there, and only while it is the tab's last flight. Later the biller clears it in the sheet.
+- [ ] A member sees Matkapäiväkirja in the menu, logs a flight, and the flight appears in the sheet. If it was a test, undo it right away with "Kumoa viimeisin" on the confirmation: undo works only there, and only while it is the tab's last flight. Later the biller clears it in the sheet.
 - [ ] `/admin/tilastot` agrees with the sheet:
   - set the Tilastot tab's B3 and B4 to 1.1. and 31.12. of the year you compare;
   - compare the totals and the purposes with the Lentotoimintailmoitus tab, and the months with the pivot tab;
@@ -254,7 +254,7 @@ To switch it off again, clear the variable and redeploy. The data stays.
   1. Generate the key in the Google Admin console.
   2. Add it to `infra/terraform/main.tf` through `dev` → `main`.
   3. Once the record is live, press "Start authentication".
-- [ ] **Secrets:** add `MAIL_FROM`, `MAIL_REFRESH_TOKEN`, `MAIL_GMAIL_CLIENT_ID` and `MAIL_GMAIL_CLIENT_SECRET` to the `production` environment's secrets. Optionally add `MAIL_REDIRECT_TO`, for a dry run.
+- [ ] **Secrets:** add `MAIL_FROM`, `MAIL_REFRESH_TOKEN`, `MAIL_GMAIL_CLIENT_ID` and `MAIL_GMAIL_CLIENT_SECRET` to Bitwarden (project `salko-prod`), and their ids to `deploy-app-prod.yaml` (`MAIL_SETUP.md`, step 5). Optionally add `MAIL_REDIRECT_TO`, for a dry run.
 - [ ] **Club details on invoices:** Yhteystiedot (`data/contacts.json`) has the right IBAN, BIC and business ID.
 - [ ] **On `/admin/laskutus/asetukset`,** right after switching on and before the first period (the page appears with `FEATURE_BILLING`):
   - the prices: OH-CON 186 / 300 €/h (3,10 / 5,00 €/min) and OH-386 100 / 200 €/h, each with a 30 min minimum;
@@ -272,7 +272,7 @@ To switch it off again, clear the variable and redeploy. The data stays.
 
 1. Set the variable `FEATURE_BILLING` to `true`, and `MAIL_MODE` to `send`, or to `redirect` for a dry run where all mail goes to `MAIL_REDIRECT_TO`. Billing can also go on first with `MAIL_MODE` unset: invoices are then issued for printing, and their mail is held.
 2. Redeploy with the current version. **Approve**.
-3. On `/admin/laskutus/viestit`, press "Lähetä testiviesti itselleni" and check the message:
+3. On `/admin/laskutus/viestit`, type your own address and press "Lähetä testiviesti" and check the message:
    - it comes from "Savonlinnan Lentokerho, laskutus";
    - replying goes to `laskutus@`;
    - Gmail's "Show original" says SPF, DKIM and DMARC: PASS.
@@ -322,7 +322,7 @@ What `dev` holds after A2:
 - [ ] The public pages answer 200 through Cloudflare (the loop in stage A's "Check").
 - [ ] `/kerho/hinnasto`, `/kerho/jasenyys`, `/kerho/hallit` and `/koulutus` show the same prices as before the release.
 - [ ] `/admin/hinnasto` opens for an admin; the admin menu has no Lennot, Laskutus, Laskut or Tilastot.
-- [ ] Logging in works with Google and with a password; a wrong password says so, and `/auth/kirjaudu?paluu=/kalusto` returns to `/kalusto`.
+- [ ] Logging in works with Google and with a password; a wrong password says so, and `/?paluu=/kalusto` returns to `/kalusto`.
 - [ ] The METAR widget shows a current report.
 - [ ] Grafana's **SaLKo Overview** is all green.
 - [ ] `dig +short TXT google._domainkey.savonlinnanlentokerho.fi @1.1.1.1` prints the key, and Aloita todennus succeeded.

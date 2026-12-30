@@ -105,6 +105,16 @@ test("bills a period: minimum, unbilled flights, closing and payment", async ({ 
   await expect(page.getByText("Minimilaskutus 30 min (lento 20 min)")).toBeVisible();
   await expect(page.getByText("Ei laskuteta: 1 lentoa, 0:30 h")).toBeVisible();
 
+  // Another charge goes on the same bill, and can be taken off again
+  await page.getByText("Lisää veloitus").click();
+  await page.getByLabel("Muu maksaja, ei jäsen (nimi)").fill("E2E Vuokraaja");
+  await page.getByLabel("Selite").fill("Hallipaikka");
+  await page.getByLabel("À-hinta €").fill("50");
+  await page.getByRole("button", { name: "Lisää rivi" }).click();
+  await expect(page.getByText("Yhteensä 267,00 €")).toBeVisible();
+  await page.getByRole("button", { name: "Poista veloitus: E2E Vuokraaja, Hallipaikka" }).click();
+  await expect(page.getByText("Yhteensä 217,00 €")).toBeVisible();
+
   await page.getByRole("button", { name: "Sulje jakso" }).click();
   // The page turns into the closed period
   await expect(page.getByText(/ · suljettu \d/)).toBeVisible({ timeout: 30_000 });
@@ -132,6 +142,35 @@ test("bills a period: minimum, unbilled flights, closing and payment", async ({ 
   await expect(invoice.getByRole("row").filter({ hasText: "Yhteensä" })).toContainText("217,00 €");
   await page.getByRole("button", { name: /^(Lähetä lasku|Viimeistele lasku)/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: /^Lasku \d{8}$/ })).toBeVisible();
+  const sentUrl = page.url();
+
+  // The site doesn't change billed flights, so this makes what was billed
+  // differ from the sheet, as editing the sheet would: the trip billed as 50
+  // minutes when the sheet says 40. Correcting cancels the sent bill and makes
+  // a new draft from the sheet.
+  await page.getByRole("button", { name: "Korjaa lasku" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "eivät ole muuttuneet" })).toBeVisible();
+  await query(
+    `UPDATE billing_lines SET minutes = 50, amount_cents = 15500, input_hash = 'stale'
+     WHERE kind = 'flight' AND minutes = 40 AND period_id = (SELECT id FROM billing_periods WHERE name = $1)`,
+    [period]
+  );
+  await page.getByRole("button", { name: "Korjaa lasku" }).click();
+  await expect(page.getByText("155,00 € → 124,00 €")).toBeVisible();
+  await page.getByLabel("Korjauksen syy (näkyy mitätöidyssä laskussa)").fill("Lentoaika korjattu");
+  await page.getByRole("button", { name: "Vahvista korjaus" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Luonnos: E2E user" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("article").getByRole("row").filter({ hasText: "Yhteensä" })).toContainText("217,00 €");
+  await page.getByRole("button", { name: /^(Lähetä lasku|Viimeistele lasku)/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: /^Lasku \d{8}$/ })).toBeVisible();
+  await page.goto(sentUrl);
+  await expect(page.getByText("Lentoaika korjattu").first()).toBeVisible();
+  const [{ id }] = await query(
+    `SELECT i.id FROM invoices i JOIN billing_periods p ON p.id = i.period_id
+     WHERE p.name = $1 AND i.status = 'open'`,
+    [period]
+  );
+  await page.goto(`/admin/laskut/${id}`);
   await page.getByRole("button", { name: "Merkitse maksetuksi" }).click();
   await expect(page.getByRole("button", { name: "Peru maksu" })).toBeVisible();
   const paid = await query(
@@ -149,11 +188,34 @@ test("bills a period: minimum, unbilled flights, closing and payment", async ({ 
   // The member sees the bill
   const member = await browser.newContext({ storageState: accounts.user!.storageState });
   const memberPage = await member.newPage();
-  await memberPage.goto("/jasenalue/lentopaivakirja");
+  await memberPage.goto("/jasenalue/matkapaivakirja");
   const bill = memberPage.locator("summary").filter({ hasText: `Jakso ${period}` });
   await expect(bill).toContainText("217,00 €");
   await expect(bill).toContainText("Maksettu");
   await bill.click();
   await expect(memberPage.getByRole("link", { name: /^Lasku \d{8} ja maksutiedot$/ })).toBeVisible();
   await member.close();
+
+  // A period with only a charge: closed and invoiced like a flight bill
+  await page.goto("/admin/laskutus");
+  await page.getByLabel("Nimi (myös taulukon Laskutusjakso)").fill(`${period}-V`);
+  await page.getByLabel("Alkaa").fill(isoDay.replace("2024", "2019").replace("02-29", "02-28"));
+  await page.getByLabel("Päättyy").fill(isoDay.replace("2024", "2019").replace("02-29", "02-28"));
+  await page.getByRole("button", { name: "Luo jakso" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: `Laskutusjakso ${period}-V` })).toBeVisible({
+    timeout: 30_000,
+  });
+  await page.getByText("Lisää veloitus").click();
+  await page.getByLabel("Muu maksaja, ei jäsen (nimi)").fill("E2E Vuokraaja");
+  await page.getByLabel("Selite").fill("Hallipaikka");
+  await page.getByLabel("À-hinta €").fill("50");
+  await page.getByRole("button", { name: "Lisää rivi" }).click();
+  await expect(page.getByText("Yhteensä 50,00 €")).toBeVisible();
+  await page.getByRole("button", { name: "Sulje jakso" }).click();
+  await expect(page.getByText(/ · suljettu \d/)).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Luo laskuluonnokset" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "1 luonnos luotu" })).toBeVisible();
+  await page.getByRole("link", { name: "Laskuluonnos" }).click();
+  await expect(page.getByRole("article")).toContainText(`Lasku ${period}-V`);
+  await expect(page.getByRole("article")).toContainText("Hallipaikka");
 });

@@ -43,7 +43,7 @@ Playwright e2e tests live in `nextjs/e2e/` (config: `nextjs/playwright.config.ts
 
 A manual run of Checks runs all of them on its branch.
 
-- `smoke.spec.ts` checks that every public page renders an `h1`, that protected routes send anonymous visitors to the login page, and that the login dialog opens.
+- `smoke.spec.ts` checks that every public page renders an `h1`, that protected routes send anonymous visitors to the login on the front page, and that the navbar's login opens.
 - Every test fails on an uncaught page error or a `console.error` (auto fixture in `e2e/fixtures.ts`), so import `test`/`expect` from `./fixtures`, not from `@playwright/test`.
 - `auth.setup.ts` creates three credentials accounts in the local database, `e2e-user@salko.invalid` (member), `e2e-admin@salko.invalid` (admin) and `e2e-treasurer@salko.invalid` (member and treasurer), all with password `E2e-local-pass1!`. It logs in as each and saves the sessions to `nextjs/playwright/.auth/{user,admin,treasurer}.json` for `member.spec.ts`, `admin.spec.ts`, `treasurer.spec.ts` and the flight-log specs. It only writes to a database on localhost or a Docker bridge address (172.16.0.0/12). For any other database, set `E2E_USER_EMAIL`/`E2E_USER_PASSWORD`, `E2E_ADMIN_EMAIL`/`E2E_ADMIN_PASSWORD` and `E2E_TREASURER_EMAIL`/`E2E_TREASURER_PASSWORD` in `nextjs/.env` to existing accounts, or those specs are skipped.
 - A dev server already listening on :3000 is reused. In a worktree, when another checkout's server owns :3000, run `PORT=3001 NEXTAUTH_URL=http://localhost:3001 bun run test:e2e` so the tests hit this tree's code. Without `NEXTAUTH_URL`, NextAuth builds `proxy.ts`'s redirects from the `.env` value, `http://localhost:3000`, and the redirect tests fail with `ERR_CONNECTION_REFUSED`.
@@ -98,6 +98,7 @@ Tables (defined in `postgres/init/01-schema.sql`):
 - **`invoices`** and **`invoice_lines`** — bills the site issues and emails: a closed period's flights per payer, or other charges (membership, hangar…). Numbered per year when sent, with a Finnish reference number; see `nextjs/docs/INVOICES.md`.
 - **`email_outbox`** — every email the site sends, stored before it goes out, with its status (`utilities/mail.ts`, `nextjs/docs/MAIL_SETUP.md`).
 - **`metar_data`** — METAR weather records for EFSA, upserted every 2 min by the cronjob, retained 7 days.
+- **`blocked_logins`** — keyed hashes of removed members' Workspace addresses and Google IDs, so a Google login doesn't recreate the account.
 - `accounts`, `sessions`, `verification_tokens` — NextAuth adapter tables (sessions themselves are JWTs).
 
 `postgres/init/02–04` seed an admin, a test user, a guest user, bulletins and bookings.
@@ -121,18 +122,18 @@ Rules for migration files:
 ### Authentication (NextAuth v5)
 
 Configured in `auth.ts`. Two providers:
-1. **Google OAuth** — restricted to the club's Workspace: `signIn` requires the ID token's `hd` claim to be `savonlinnanlentokerho.fi` and `email_verified` to be true (`utilities/googleWorkspace.ts`). The `hd` request parameter is only a hint for the account chooser. First login auto-creates a `user`-role record.
+1. **Google OAuth** — restricted to the club's Workspace: `signIn` requires the ID token's `hd` claim to be `savonlinnanlentokerho.fi` and `email_verified` to be true (`utilities/googleWorkspace.ts`). The `hd` request parameter is only a hint for the account chooser. First login auto-creates a `user`-role record, except for an address or Google account that an admin removed from the site (anonymised, deleted, or an account's old email): those are in `blocked_logins` as hashes keyed with `NEXTAUTH_SECRET`, until an admin makes an account for the address (`utilities/blockedLogins.ts`).
 2. **Credentials** — email + bcrypt password, validated by `LoginFormSchema` (Zod).
 
 The JWT callback fetches `id`, `roles`, and `full_name` from the DB for both providers, and stamps the login time (`authAt`). The session callback re-fetches the same fields on every request to keep role data fresh. It returns `null` (invalidating the session) when:
 - the user is deleted or deactivated;
-- the session logged in before `users.sessions_revoked_at`, or `users.session_version` has changed since it logged in. A password change or reset, a deactivation and an anonymisation set the first and raise the second; the number leaves no gap where the whole-second time could (a password change and a deactivation also delete the account's open reset links);
+- the session logged in before `users.sessions_revoked_at`, or `users.session_version` has changed since it logged in. A password change or reset, a deactivation and an anonymisation set the first and raise the second; the number leaves no gap where the whole-second time could (a password change, a deactivation and a new email also delete the account's open reset links);
 - the account is guest-only;
 - the database fails.
 
 next-auth then still hands out a bare session without `id`, so checks look at `session.user.id`, as `proxy.ts` does.
 
-Failed password logins are rate-limited in `authorize()` (`utilities/loginLimits.ts`, `utilities/rateLimit.ts`): 10 per email address in 15 minutes, and 20 per IP address in a minute. Wrong current passwords in `changePassword` have the same per-account budget. Unknown addresses are compared against a dummy hash, so timing doesn't reveal accounts. Accounts whose emails differ only in case are tried exact spelling first. Anonymous guest bookings are limited to 10 an hour per IP, and to at most 14 days starting from today.
+Failed password logins are rate-limited in `authorize()` (`utilities/loginLimits.ts`, `utilities/rateLimit.ts`): 10 per email address from one IP address in 15 minutes, 20 per IP address in a minute, and 100 per email address from anywhere in an hour (so nobody can keep a member out just by knowing their address). An attempt is counted before its password is checked and taken back when it was right; an IPv6 address counts as its /64. Wrong current passwords in `changePassword` have the same per-account budget. Unknown addresses are compared against a dummy hash, so timing doesn't reveal accounts. Accounts whose emails differ only in case are tried exact spelling first. Anonymous guest bookings are limited to 10 an hour per IP, and to at most 14 days starting from today.
 
 Session strategy is JWT with 30-day expiry. `trustHost: true` is required because the app runs behind Traefik.
 
@@ -141,6 +142,10 @@ Session strategy is JWT with 30-day expiry. `trustHost: true` is required becaus
 `utilities/roles.ts` exports `ROLES`, `PERMISSIONS`, `hasPermission()`, `canManageBooking()`, and `canDeleteBooking()`. All server actions call `auth()` and `hasPermission()` before touching the DB. Never rely on client-side role checks for access control.
 
 Roles: `admin` has the whole admin site. `treasurer` (laskuttaja) has the flight log, billing, statistics and the price list (`VIEW_ALL_FLIGHTS`, `MANAGE_FLIGHT_LOG`, `MANAGE_BILLING`, `VIEW_STATISTICS`, `MANAGE_PRICES`) and nothing else of `/admin`: `canOpenAdminPath()` decides what `proxy.ts` lets through and what the admin nav shows, and `adminHome()` is where a treasurer lands: their first section that is switched on (`isAdminSectionOn()` in `utilities/features.ts`), so `/admin/hinnasto` where the flight log is off. `validateRoles()` checks the roles an admin gives, and refuses a treasurer without `user` or `admin`. Give a new role its permissions here, and add it to `ASSIGNABLE_ROLES` for the user forms.
+
+### Checklist (`/tarkistuslista`)
+
+An offline-capable, tickable aircraft checklist for phones: content in `nextjs/data/checklists/`, a service worker scoped to `/tarkistuslista` (`public/checklist-sw.js`). It is a draft behind `FEATURE_PAGES_IN_REVIEW` until the club approves it; see `nextjs/docs/CHECKLIST.md` (changing any text needs a new `revision`).
 
 ### Data Flow Pattern
 
@@ -151,7 +156,7 @@ Roles: `admin` has the whole admin site. `treasurer` (laskuttaja) has the flight
 
 ### Umami Analytics
 
-Proxied through the Next.js app (`/api/umami/script` and `/api/umami/api/send`) to avoid ad-blockers. The tracker posts events to `<data-host-url>/api/send`, and `data-host-url` is `/api/umami`, hence the doubled `api`. The send proxy passes on the visitor's IP headers, which Umami needs to count visitors. The `UmamiProvider` component injects the script tag only when `NEXT_PUBLIC_UMAMI_WEBSITE_ID` is set.
+Proxied through the Next.js app (`/api/umami/script` and `/api/umami/api/send`) to avoid ad-blockers. The tracker posts events to `<data-host-url>/api/send`, and `data-host-url` is `/api/umami`, hence the doubled `api`. The send proxy passes on the visitor's IP headers, which Umami needs to count visitors, and leaves out the login (`/?paluu=…`), which bots trying `/admin` land on, and `/auth/*`. The `UmamiProvider` component injects the script tag only when `NEXT_PUBLIC_UMAMI_WEBSITE_ID` is set.
 
 ## Environment Variables
 
@@ -170,7 +175,7 @@ Copy `nextjs/.env.example` to `nextjs/.env` (Claude's hooks block editing `.env`
 | `FLIGHT_SHEET_SOURCE` / `FLIGHT_SHEET_FIXTURE` | `google` or `fixture` (the synthetic `e2e/fixtures/flight-sheet.json`, used by Playwright and by default under `bun dev` without Google) |
 | `FEATURE_FLIGHT_LOG` | `true` turns on the unfinished flight log (`utilities/features.ts`). Set in dev by `deploy-app-dev.yaml`, unset in prod; defaults to on under `bun dev` |
 | `FEATURE_BILLING` | `true` turns on billing periods, invoices and the members' bills, on top of the flight log. Same defaults as `FEATURE_FLIGHT_LOG`; in prod it goes on in its own stage |
-| `FEATURE_PAGES_IN_REVIEW` | `true` shows `/kerho/historiaa` and `/kerho/hallit`, which wait for the club members' review: on in dev, off in prod until then (the production variable of the same name), and greyed out in the menu when off |
+| `FEATURE_PAGES_IN_REVIEW` | `true` shows `/kerho/historiaa`, `/kerho/historiaa/lennokkikerho` and `/tarkistuslista`, which wait for the club members' review: on in dev, off in prod until then (the production variable of the same name), and greyed out in the menu when off |
 | `FLIGHT_LOG_SAMPLE_DATA` | `true` shows the "Esimerkkilennot" button on `/admin/lennot`, which writes a year of made-up flights into an aircraft's tab (`utilities/sampleFlights.ts`). Set in dev, never in prod; defaults to on under `bun dev` |
 | `MAIL_MODE` / `MAIL_REDIRECT_TO` | Email: unset is off (messages only stored in `email_outbox`), `redirect` sends everything to `MAIL_REDIRECT_TO` (dev), `send` mails the recipients (prod). `nextjs/docs/MAIL_SETUP.md` |
 | `MAIL_FROM` / `MAIL_REFRESH_TOKEN` / `MAIL_GMAIL_CLIENT_ID` / `MAIL_GMAIL_CLIENT_SECRET` | The club's one mail account, which sends all mail, its token (`bun run mail:authorize`) and the OAuth client. Replies go to `laskutus@` or `info@` by purpose (`data/contacts.json`) |
@@ -185,7 +190,7 @@ CI/CD runs on GitHub Actions. Build jobs run on GitHub-hosted runners. Jobs that
 - `build-and-publish-prod.yaml` (manual, refuses any branch but `main`) builds the prod image; `deploy-app-prod.yaml` (manual, from `main`) runs `docker compose pull && up` on the server. The production environment's variables `FEATURE_FLIGHT_LOG`, `FEATURE_BILLING` and `MAIL_MODE` switch the flight log, billing and email on at deploy; the release steps are in `nextjs/docs/GO_LIVE.md`.
 - `db-migrate.yaml` applies `postgres/migrations/` to the dev or prod database (see Schema Changes).
 - `checks.yaml` checks PRs, and calls `test.yaml` for the app (see Testing and Browser Checks).
-- Workflows read secrets from Bitwarden Secrets Manager (`bitwarden/sm-action`, ids written in the workflow) with the environment's `BWS_ACCESS_TOKEN`. Pass values to the server on stdin with `printf %q`, never in a script's text. Runner jobs use the GitHub App's token. IDs (network, SSH key, zone, app) and values not yet set (mail, backup Drive keys) are still GitHub secrets.
+- Workflows read secrets from Bitwarden Secrets Manager (`bitwarden/sm-action`, ids written in the workflow) with the environment's `BWS_ACCESS_TOKEN`. Pass values to the server on stdin with `printf %q`, never in a script's text. Runner jobs use the GitHub App's token. IDs (network, SSH key, zone, app) and values not yet set (backup Drive keys) are still GitHub secrets.
 - `dependabot-auto-merge.yaml` approves Dependabot's PRs into `dev` and turns on auto-merge, so they merge once `ci-ok` passes, unless an update changes a major version (`.github/scripts/dependabot_automerge.py` decides, and leaves what it can't read for a person). It uses the token of the GitHub App that Terraform uses too, because a merge made with `GITHUB_TOKEN` starts no workflows. The App's key is the Dependabot secret `GH_APP_PRIVATE_KEY` (runs that Dependabot starts see only those). Don't give those runs a Bitwarden token: they run before review. Pin actions to a full commit SHA, with the version in a comment.
 - `deploy-cronjobs-docker.yaml`, `deploy-monitoring.yaml` and `deploy-traefik.yaml` deploy the other stacks; `ansible-provision.yaml` and `terraform-plan-and-apply.yaml` manage the host. Terraform also owns the branch protection of `main` and `dev` and the environments (`infra/terraform/modules/github`): change them there, not in the repository settings, or its next apply on `main` undoes the change. The secrets Terraform makes itself (the `POSTGRES_PASSWORD`s, `random_password`) it also writes into Bitwarden Secrets Manager (`bitwarden/bitwarden-secrets` provider, projects `salko-dev` and `salko-prod`), with each one's id as the environment variable `BWS_ID_<name>`; the plan job uses the `development` environment's `BWS_ACCESS_TOKEN` and the apply job production's, with the repo variable `BWS_ORGANIZATION_ID`. The monitoring stack is a server (Prometheus, Loki, Grafana, Alertmanager: on `vars.MONITORING_SERVER_IP`, or salko0 when unset) and an agent on salko0 (Grafana Alloy) that pushes to it. Alertmanager sends alerts to the alert relay Worker (`alerts.vanttula.fi`, in the homelab-iac repository), which emails admin@savonlinnanlentokerho.fi; the relay also watches the stack from outside (a Watchdog heartbeat, and a probe of `/api/health`). See `monitoring/README.md`.
 - Dispatch inputs are checked against known values in a first job, before a runner is created, and reach scripts only through `env:`. The deploys check out the commit the run is on: prod and Traefik from `main` only, kehitys from `dev` only, a cronjob deploy from the branch it deploys, and Ansible for real from `main` and as a dry run from `main` or `dev`.

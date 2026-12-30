@@ -171,8 +171,50 @@ export const DraftLines = ({ invoice, presets }: { invoice: Invoice; presets: In
   );
 };
 
+/**
+ * In the dev environment, where the emails go instead of the recipients.
+ * Production has no such field: testAddress is null there.
+ */
+const TestAddressField = ({
+  id,
+  value,
+  onChange,
+}: {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+}) => (
+  <div className="max-w-md">
+    <label htmlFor={id} className={labelClassName}>
+      Testiosoite
+    </label>
+    <input
+      id={id}
+      type="email"
+      required
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      aria-describedby={`${id}-help`}
+      className={fieldClassName}
+    />
+    <p id={`${id}-help`} className="mt-1 text-sm text-gray-600">
+      Kehitysympäristö: sähköposti menee tähän osoitteeseen, ei laskun vastaanottajalle.
+    </p>
+  </div>
+);
+
 /** Sending a draft, or removing it */
-export const DraftSend = ({ invoice, mailOn }: { invoice: Invoice; mailOn: boolean }) => {
+export const DraftSend = ({
+  invoice,
+  mailOn,
+  testAddress,
+}: {
+  invoice: Invoice;
+  mailOn: boolean;
+  testAddress: string | null;
+}) => {
+  const [test, setTest] = useState(testAddress ?? "");
+  const testing = testAddress !== null && Boolean(invoice.recipientEmail);
   const router = useRouter();
   const { run, isPending, messageText } = useInvoiceAction();
   const label = invoice.recipientEmail
@@ -181,20 +223,26 @@ export const DraftSend = ({ invoice, mailOn }: { invoice: Invoice; mailOn: boole
       : "Viimeistele lasku (sähköposti ei käytössä)"
     : "Viimeistele lasku tulostettavaksi";
   const send = () => {
-    const to = invoice.recipientEmail ? ` osoitteeseen ${invoice.recipientEmail}` : "";
+    const to = invoice.recipientEmail ? ` osoitteeseen ${testing ? test : invoice.recipientEmail}` : "";
     if (!window.confirm(`Lähetetäänkö lasku ${euros(invoice.totalCents)}${to}? Lähetettyä laskua ei voi muuttaa.`)) return;
-    run(() => sendInvoices([invoice.id]), resultText);
+    run(() => sendInvoices([invoice.id], test), resultText);
   };
   const remove = () => {
     if (!window.confirm("Poistetaanko luonnos?")) return;
     run(() => deleteDraft(invoice.id)).then((ok) => ok && router.push("/admin/laskut?nakyma=luonnokset"));
   };
   return (
-    <div className="space-y-2">
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        send();
+      }}
+      className="space-y-3"
+    >
+      {testing && <TestAddressField id="draft-test-address" value={test} onChange={setTest} />}
       <div className="flex flex-wrap gap-3">
         <button
-          type="button"
-          onClick={send}
+          type="submit"
           disabled={isPending || invoice.totalCents <= 0}
           className={primaryButton}
         >
@@ -206,12 +254,13 @@ export const DraftSend = ({ invoice, mailOn }: { invoice: Invoice; mailOn: boole
       </div>
       {invoice.totalCents <= 0 && <p className="text-sm text-orange-800">Laskun summan pitää olla yli 0 €.</p>}
       {messageText}
-    </div>
+    </form>
   );
 };
 
 /** An issued, unpaid invoice: paid, sent again, or cancelled */
-export const OpenInvoiceActions = ({ invoice }: { invoice: Invoice }) => {
+export const OpenInvoiceActions = ({ invoice, testAddress }: { invoice: Invoice; testAddress: string | null }) => {
+  const [test, setTest] = useState(testAddress ?? "");
   const { run, isPending, messageText } = useInvoiceAction();
   const [address, setAddress] = useState(invoice.recipientEmail ?? "");
   const [reason, setReason] = useState("");
@@ -231,11 +280,11 @@ export const OpenInvoiceActions = ({ invoice }: { invoice: Invoice }) => {
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          run(() => resendInvoice(invoice.id, address), resultText);
+          run(() => resendInvoice(invoice.id, address, test), resultText);
         }}
-        className="flex flex-col sm:flex-row gap-3 sm:items-end"
+        className="space-y-3"
       >
-        <div className="flex-1">
+        <div>
           <label htmlFor="resend-address" className={labelClassName}>
             Lähetä uudelleen osoitteeseen
           </label>
@@ -248,6 +297,7 @@ export const OpenInvoiceActions = ({ invoice }: { invoice: Invoice }) => {
             className={fieldClassName}
           />
         </div>
+        {testAddress !== null && <TestAddressField id="resend-test-address" value={test} onChange={setTest} />}
         <button type="submit" disabled={isPending} className={secondaryButton}>
           Lähetä uudelleen
         </button>
@@ -302,29 +352,45 @@ export const PaidInvoiceActions = ({ invoice }: { invoice: Invoice }) => {
  * Sends every draft in the list that has a total. After sending, only the
  * result shows: the drafts are gone from the list.
  */
-export const SendDraftsButton = ({ ids, mailOn }: { ids: number[]; mailOn: boolean }) => {
+export const SendDraftsButton = ({
+  ids,
+  mailOn,
+  testAddress,
+}: {
+  ids: number[];
+  mailOn: boolean;
+  testAddress: string | null;
+}) => {
+  const [test, setTest] = useState(testAddress ?? "");
   const { run, isPending, messageText } = useInvoiceAction();
   if (ids.length === 0 && !messageText && !isPending) return null;
   const send = () => {
-    if (!window.confirm(`Lähetetäänkö ${ids.length} laskua? Lähetettyjä laskuja ei voi muuttaa.`)) return;
-    run(() => sendInvoices(ids), resultText);
+    if (!window.confirm(`Lähetetäänkö ${ids.length} laskua${testAddress !== null ? ` osoitteeseen ${test}` : ""}? Lähetettyjä laskuja ei voi muuttaa.`)) return;
+    run(() => sendInvoices(ids, test), resultText);
   };
   return (
     <div className="bg-white rounded-lg shadow p-6 space-y-3">
       {ids.length > 0 && (
-        <>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            send();
+          }}
+          className="space-y-3"
+        >
           <p className="text-gray-700">
             Tarkista luonnokset ennen lähettämistä. Ilman sähköpostiosoitetta oleva lasku viimeistellään
             tulostettavaksi.
           </p>
-          <button type="button" onClick={send} disabled={isPending} className={primaryButton}>
+          {testAddress !== null && <TestAddressField id="drafts-test-address" value={test} onChange={setTest} />}
+          <button type="submit" disabled={isPending} className={primaryButton}>
             {isPending
               ? "Lähetetään…"
               : mailOn
                 ? `Lähetä kaikki luonnokset (${ids.length})`
                 : `Viimeistele kaikki luonnokset (${ids.length})`}
           </button>
-        </>
+        </form>
       )}
       {messageText}
     </div>

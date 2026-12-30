@@ -267,10 +267,21 @@ export async function changePassword(
 
     // Update password in database
     // Ends every session of the account, this one too: the member logs in again
-    await pool.query("UPDATE users SET password = $1, sessions_revoked_at = NOW(), session_version = session_version + 1 WHERE id = $2", [
-      hashedPassword,
-      session.user.id,
-    ]);
+    // Only over the password that was checked: a reset link or a lock used
+    // meanwhile stays in force
+    const updated = await pool.query(
+      `UPDATE users SET password = $1, sessions_revoked_at = NOW(), session_version = session_version + 1
+       WHERE id = $2 AND password = $3 AND deactivated_at IS NULL`,
+      [hashedPassword, session.user.id, user.password]
+    );
+    if (updated.rowCount === 0) {
+      return {
+        errors: {
+          general: ["Tilisi tiedot muuttuivat juuri. Kirjaudu uudelleen ja yritä sitten uudestaan."],
+        },
+        status: "error",
+      };
+    }
     // A reset link made earlier would still set a password over this one
     await pool.query("DELETE FROM verification_tokens WHERE identifier = $1", [
       `password-reset:${session.user.id}`,

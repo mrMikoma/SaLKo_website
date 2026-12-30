@@ -5,6 +5,7 @@ import { z } from "zod";
 import { DateTime } from "luxon";
 import { revalidatePath } from "next/cache";
 import pool from "@/utilities/db";
+import type { Session } from "next-auth";
 import { auth } from "@/auth";
 import { SESSION_ENDED } from "@/utilities/errorText";
 import { hasPermission } from "@/utilities/roles";
@@ -17,6 +18,7 @@ import {
   SheetFlightInput,
 } from "@/utilities/flightSheetParser";
 import {
+  blockTimeError,
   legTimeError,
   normalizeClock,
   overlappingLegs,
@@ -42,13 +44,14 @@ import {
   readPaperGrid,
   RowMatch,
 } from "@/utilities/paperPage";
+import { takeTurn } from "@/utilities/turns";
 import { logger } from "@/utilities/logger";
 
 const log = logger.child({ module: "flight-log" });
 
 import type { ActionResult } from "@/utilities/actionResult";
 
-const FLIGHT_LOG_DISABLED = "Lentopäiväkirja ei ole vielä käytössä";
+const FLIGHT_LOG_DISABLED = "Matkapäiväkirja ei ole vielä käytössä";
 
 // Each save or undo makes several Sheets requests and a sync, all as the one
 // service account: one member can't use up its quota for everyone
@@ -63,6 +66,22 @@ function tooManyWrites(userId: string): string | null {
   return null;
 }
 
+/**
+ * One save or undo per member at a time, the next one waiting its turn: a
+ * form sent twice then finds its flights saved already
+ */
+async function oneAtATime<T>(userId: string, work: () => Promise<ActionResult<T>>): Promise<ActionResult<T>> {
+  const endTurn = await takeTurn(`flight-log-member:${userId}`, 30_000);
+  if (!endTurn) {
+    return { status: "error", error: "Edellinen tallennus on vielä kesken. Yritä hetken päästä uudelleen." };
+  }
+  try {
+    return await work();
+  } finally {
+    endTurn();
+  }
+}
+
 async function requireFlightLogAdmin() {
   if (!isFlightLogEnabled()) {
     return { error: FLIGHT_LOG_DISABLED };
@@ -72,7 +91,7 @@ async function requireFlightLogAdmin() {
     return { error: SESSION_ENDED };
   }
   if (!hasPermission(session.user.roles, "MANAGE_FLIGHT_LOG")) {
-    return { error: "Ei oikeuksia lentopäiväkirjan hallintaan" };
+    return { error: "Ei oikeuksia matkapäiväkirjan hallintaan" };
   }
   return { user: session.user };
 }
@@ -124,7 +143,7 @@ export async function addSampleFlights(registration: string): Promise<ActionResu
       [registration]
     );
     if (aircraft.rows.length === 0) {
-      return { status: "error", error: "Konetta ei löytynyt lentopäiväkirjasta" };
+      return { status: "error", error: "Konetta ei löytynyt matkapäiväkirjasta" };
     }
     const latest = aircraft.rows[0].latest as Date | null;
     if (latest && DateTime.fromJSDate(latest).toISODate()! >= from.toISODate()!) {
@@ -140,7 +159,7 @@ export async function addSampleFlights(registration: string): Promise<ActionResu
       until: today.minus({ days: 1 }),
       newId: randomUUID,
     });
-    await appendFlightsToSheet(registration, inputs);
+    await appendFlightsToSheet(registration, inputs, null);
     await syncFlightSheets(access.user.fullName || "ylläpitäjä", { wait: true });
     revalidatePath("/admin/lennot");
     return { status: "success", result: { added: inputs.length } };
@@ -151,7 +170,7 @@ export async function addSampleFlights(registration: string): Promise<ActionResu
       error:
         error instanceof FlightSheetWriteError
           ? error.message
-          : "Esimerkkilentojen lisäys epäonnistui. Lentopäiväkirjan taulukkoon ei saatu yhteyttä.",
+          : "Esimerkkilentojen lisäys epäonnistui. Matkapäiväkirjan taulukkoon ei saatu yhteyttä.",
     };
   }
 }
@@ -212,7 +231,7 @@ export async function setPilotAlias(
     wait: true,
   });
   revalidatePath("/admin/lennot");
-  revalidatePath("/jasenalue/lentopaivakirja");
+  revalidatePath("/jasenalue/matkapaivakirja");
   return { status: "success", result: null };
 }
 
@@ -241,7 +260,7 @@ export async function removePilotAlias(name: string): Promise<ActionResult> {
     wait: true,
   });
   revalidatePath("/admin/lennot");
-  revalidatePath("/jasenalue/lentopaivakirja");
+  revalidatePath("/jasenalue/matkapaivakirja");
   return { status: "success", result: null };
 }
 
@@ -260,6 +279,14 @@ const clockField = z
     return clock;
   });
 
+// Left empty, or missing from a form opened before the site was updated
+const optionalClockField = z
+  .string()
+  .trim()
+  .nullish()
+  .transform((value) => value || null)
+  .pipe(clockField.nullable());
+
 const airfieldField = z
   .string()
   .trim()
@@ -277,6 +304,8 @@ const legSchema = z.object({
   arrival: airfieldField,
   takeoff: clockField,
   landing: clockField,
+  offBlock: optionalClockField,
+  onBlock: optionalClockField,
   landings: z.number().int("Laskujen määrä on kokonaisluku").min(0).max(99, "Liian monta laskua"),
   personsOnBoard: z.number().int().min(1, "Henkilöitä vähintään 1").max(6, "Henkilöitä enintään 6"),
   purposeCode: z.string().trim().toUpperCase().min(1, "Valitse lennon tarkoitus"),
@@ -369,7 +398,13 @@ export async function logFlights(
   if (!hasPermission(session.user.roles, "LOG_OWN_FLIGHT")) {
     return { status: "error", error: "Ei oikeuksia kirjata lentoja" };
   }
+  return oneAtATime(session.user.id, () => saveMemberFlights(input, session.user));
+}
 
+async function saveMemberFlights(
+  input: LogFlightsInput,
+  user: Session["user"]
+): Promise<ActionResult<{ ids: string[]; sheetName: string; nameMatched: boolean }>> {
   const parsed = logFlightsSchema.safeParse(input);
   if (!parsed.success) {
     return { status: "error", error: parsed.error.issues[0].message };
@@ -395,7 +430,14 @@ export async function logFlights(
   }
   const legName = (i: number) => (legs.length > 1 ? `Lento ${i + 1}: ` : "");
   for (const [i, leg] of legs.entries()) {
-    const problem = legTimeError(leg.takeoff, leg.landing);
+    const problem =
+      legTimeError(leg.takeoff, leg.landing) ??
+      blockTimeError({
+        offBlock: leg.offBlock ?? "",
+        takeoff: leg.takeoff,
+        landing: leg.landing,
+        onBlock: leg.onBlock ?? "",
+      });
     if (problem) {
       return { status: "error", error: `${legName(i)}${problem}` };
     }
@@ -417,7 +459,7 @@ export async function logFlights(
   if (new Set(ids).size !== ids.length) {
     return { status: "error", error: "Lomake on vanhentunut. Lataa sivu uudelleen." };
   }
-  const limited = tooManyWrites(session.user.id);
+  const limited = tooManyWrites(user.id);
   if (limited) {
     return { status: "error", error: limited };
   }
@@ -447,8 +489,8 @@ export async function logFlights(
     }
 
     const member = await memberSheetName(
-      session.user.id,
-      session.user.fullName || session.user.name || ""
+      user.id,
+      user.fullName || user.name || ""
     );
     if (!member) {
       return { status: "error", error: "Lisää nimesi profiiliin, niin voit kirjata lentoja." };
@@ -462,7 +504,7 @@ export async function logFlights(
       "SELECT user_id, undone_at FROM flight_log_web_entries WHERE id = ANY($1::uuid[])",
       [ids]
     );
-    if (saved.rows.some((row) => row.user_id !== session.user.id || row.undone_at)) {
+    if (saved.rows.some((row) => row.user_id !== user.id || row.undone_at)) {
       return { status: "error", error: "Lomake on vanhentunut. Lataa sivu uudelleen." };
     }
     if (saved.rows.length === ids.length) {
@@ -493,7 +535,9 @@ export async function logFlights(
       remarks: leg.remarks || null,
     }));
 
-    await appendFlightsToSheet(registration, inputs);
+    // A name that isn't the member's own yet may be another pilot's
+    const readerName = hasPermission(user.roles, "MANAGE_FLIGHT_LOG") ? null : nameMatched ? sheetName : "";
+    await appendFlightsToSheet(registration, inputs, readerName);
   } catch (error) {
     log.error("Logging flights failed", { err: error });
     return {
@@ -501,19 +545,20 @@ export async function logFlights(
       error:
         error instanceof FlightSheetWriteError
           ? error.message
-          : "Lentojen tallennus epäonnistui. Lentopäiväkirjan taulukkoon ei saatu yhteyttä.",
+          : "Lentojen tallennus epäonnistui. Matkapäiväkirjan taulukkoon ei saatu yhteyttä.",
     };
   }
 
   // The flights are in the sheet now. Saving again finds them there by their
   // IDs and only finishes this step.
   try {
-    if (claimName) await claimSheetName(session.user.id, sheetName);
+    if (claimName) await claimSheetName(user.id, sheetName);
     await pool.query(
-      `INSERT INTO flight_log_web_entries (id, user_id, registration)
-       SELECT unnest($1::uuid[]), $2, $3
+      `INSERT INTO flight_log_web_entries (id, user_id, registration, off_block, on_block, logged_name)
+       SELECT leg.id, $2, $3, leg.off_block, leg.on_block, $6
+       FROM unnest($1::uuid[], $4::time[], $5::time[]) AS leg (id, off_block, on_block)
        ON CONFLICT (id) DO NOTHING`,
-      [ids, session.user.id, registration]
+      [ids, user.id, registration, legs.map((leg) => leg.offBlock), legs.map((leg) => leg.onBlock), sheetName]
     );
   } catch (error) {
     log.error("Recording logged flights failed", { err: error });
@@ -523,8 +568,8 @@ export async function logFlights(
     };
   }
 
-  await syncFlightSheets(session.user.fullName || "jäsen", { wait: true });
-  revalidatePath("/jasenalue/lentopaivakirja");
+  await syncFlightSheets(user.fullName || "jäsen", { wait: true });
+  revalidatePath("/jasenalue/matkapaivakirja");
   revalidatePath("/admin/lennot");
   return { status: "success", result: { ids: inputs.map((i) => i.id), sheetName, nameMatched } };
 }
@@ -547,7 +592,11 @@ export async function undoFlight(id: string): Promise<ActionResult> {
   if (!z.uuid().safeParse(id).success) {
     return { status: "error", error: "Lentoa ei löytynyt" };
   }
-  const limited = tooManyWrites(session.user.id);
+  return oneAtATime(session.user.id, () => undoMemberFlight(id, session.user));
+}
+
+async function undoMemberFlight(id: string, user: Session["user"]): Promise<ActionResult> {
+  const limited = tooManyWrites(user.id);
   if (limited) {
     return { status: "error", error: limited };
   }
@@ -555,10 +604,15 @@ export async function undoFlight(id: string): Promise<ActionResult> {
   const entry = await pool.query(
     `SELECT registration FROM flight_log_web_entries
      WHERE id = $1 AND user_id = $2 AND undone_at IS NULL`,
-    [id, session.user.id]
+    [id, user.id]
   );
   if (entry.rowCount === 0) {
     return { status: "error", error: "Voit kumota vain itse kirjaamasi lennon" };
+  }
+  // Billed whatever its Tila says now, as in setFlightStatus
+  const billed = await pool.query("SELECT 1 FROM billing_lines WHERE flight_id = $1 LIMIT 1", [id]);
+  if (billed.rows.length > 0) {
+    return { status: "error", error: "Lento on jo laskutettu, eikä sitä voi enää kumota" };
   }
 
   try {
@@ -571,14 +625,27 @@ export async function undoFlight(id: string): Promise<ActionResult> {
       error:
         error instanceof FlightSheetWriteError
           ? error.message
-          : "Kumoaminen epäonnistui. Lentopäiväkirjan taulukkoon ei saatu yhteyttä.",
+          : "Kumoaminen epäonnistui. Matkapäiväkirjan taulukkoon ei saatu yhteyttä.",
     };
   }
 
-  await syncFlightSheets(session.user.fullName || "jäsen", { wait: true });
-  revalidatePath("/jasenalue/lentopaivakirja");
+  await syncFlightSheets(user.fullName || "jäsen", { wait: true });
+  revalidatePath("/jasenalue/matkapaivakirja");
   revalidatePath("/admin/lennot");
   return { status: "success", result: null };
+}
+
+/**
+ * What each flight was when it was checked, so that a later edit in the sheet
+ * asks for a new check (flightSync.ts, checked_hash)
+ */
+async function rememberChecked(flights: StatusChange[]): Promise<void> {
+  await pool.query(
+    `UPDATE sheet_flights f SET checked_hash = c.input_hash
+     FROM jsonb_to_recordset($1::jsonb) AS c(id uuid, input_hash text)
+     WHERE f.id = c.id`,
+    [JSON.stringify(flights.map((flight) => ({ id: flight.id, input_hash: flight.inputHash })))]
+  );
 }
 
 const setFlightStatusSchema = z.object({
@@ -621,6 +688,7 @@ export async function setFlightStatus(
   const note = status === "Korjattava" ? parsed.data.note || null : null;
 
   let changes: StatusChange[] = [];
+  let checked: StatusChange[] = [];
   let error: string | null = null;
   try {
     // A flight in a closed period is billed whatever its Tila says now
@@ -634,17 +702,32 @@ export async function setFlightStatus(
     if (billed.rows.length > 0) {
       error = `Rivit ${billed.rows.map((row) => row.sheet_row).join(", ")} kuuluvat jo suljettuun laskutusjaksoon, eikä niiden tilaa muuteta täällä.`;
     } else {
-      changes = await setFlightStatuses(registration, flights, status);
+      const written = await setFlightStatuses(registration, flights, status);
+      const same = (old: string | null) => (old ?? "").trim().toLowerCase() === status.toLowerCase();
+      changes = written.filter((flight) => !same(flight.oldStatus));
+      if (status === "Tarkistettu") {
+        checked = written;
+        // Checked before and changed since: checked again, though Tila stays
+        const outdated = await pool.query(
+          `SELECT f.id FROM sheet_flights f
+           JOIN jsonb_to_recordset($1::jsonb) AS w(id uuid, input_hash text) ON w.id = f.id
+           WHERE f.checked_hash <> w.input_hash`,
+          [JSON.stringify(written.map((w) => ({ id: w.id, input_hash: w.inputHash })))]
+        );
+        const again = new Set(outdated.rows.map((row) => row.id));
+        changes.push(...written.filter((flight) => same(flight.oldStatus) && again.has(flight.id)));
+      }
     }
   } catch (caught) {
     log.error("Setting flight status failed", { err: caught });
     error =
       caught instanceof FlightSheetWriteError
         ? caught.message
-        : "Tilan tallennus epäonnistui. Lentopäiväkirjan taulukkoon ei saatu yhteyttä.";
+        : "Tilan tallennus epäonnistui. Matkapäiväkirjan taulukkoon ei saatu yhteyttä.";
   }
-  if (changes.length > 0) {
+  if (changes.length > 0 || checked.length > 0) {
     try {
+      await rememberChecked(checked);
       await pool.query(
         `INSERT INTO flight_status_changes (flight_id, registration, old_status, new_status, changed_by, note)
          SELECT c.id, $2, NULLIF(c.old_status, ''), NULLIF($3, ''), $4, $5
@@ -667,7 +750,7 @@ export async function setFlightStatus(
   // Sync either way: after a refusal the page then shows what changed
   await syncFlightSheets(access.user.fullName || "ylläpito", { wait: true });
   revalidatePath("/admin/lennot");
-  revalidatePath("/jasenalue/lentopaivakirja");
+  revalidatePath("/jasenalue/matkapaivakirja");
   if (error) {
     return { status: "error", error };
   }
@@ -899,6 +982,7 @@ export async function savePaperPage(
     }
 
     const { matched } = await writePaperPage(registration, page);
+    await rememberChecked(matched);
     const previous = new Map(matched.map((m) => [m.id, m.oldStatus]));
     await pool.query(
       `INSERT INTO flight_status_changes
@@ -918,12 +1002,12 @@ export async function savePaperPage(
     error =
       caught instanceof FlightSheetWriteError
         ? caught.message
-        : "Sivun tallennus epäonnistui. Lentopäiväkirjan taulukkoon ei saatu yhteyttä.";
+        : "Sivun tallennus epäonnistui. Matkapäiväkirjan taulukkoon ei saatu yhteyttä.";
   }
 
   await syncFlightSheets(access.user.fullName || "ylläpito", { wait: true });
   revalidatePath("/admin/lennot");
-  revalidatePath("/jasenalue/lentopaivakirja");
+  revalidatePath("/jasenalue/matkapaivakirja");
   if (error) {
     return { status: "error", error };
   }

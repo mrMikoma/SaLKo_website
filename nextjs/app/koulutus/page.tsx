@@ -25,6 +25,19 @@ const coursePrice = (prices: PriceList, courseCode: string): string => {
   return course?.priceCents != null ? `alkaen ${formatEuros(course.priceCents)} €` : "Kysy tarjousta";
 };
 
+const CheckItem = ({ children }: { children: React.ReactNode }) => (
+  <div className="flex items-center gap-2">
+    <svg className="w-4 h-4 text-sred flex-shrink-0" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
+      <path
+        fillRule="evenodd"
+        d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
+        clipRule="evenodd"
+      />
+    </svg>
+    <span>{children}</span>
+  </div>
+);
+
 export default async function Page() {
   const prices = await getPriceList();
   const getPrice = (courseCode: string) => coursePrice(prices, courseCode);
@@ -75,7 +88,7 @@ export default async function Page() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-16">
           {/* LAPL - Light Aircraft Pilot License */}
           <SolidCard
-            title="LAPL(A)"
+            title="LAPL(A) SEP-luokkakelpuutuksella"
             description="Kevyiden ilma-alusten lentäjän lupakirja"
             icon={<PlaneIcon size={48} />}
             variant="default"
@@ -84,65 +97,10 @@ export default async function Page() {
               <p className="text-swhite/90 mb-3">
                 Suunniteltu harrasteilmailuun Euroopassa
               </p>
-              <div className="flex items-center gap-2">
-                <svg
-                  className="w-4 h-4 text-sred flex-shrink-0"
-                  fill="currentColor"
-                  viewBox="0 0 20 20"
-                >
-                  <path
-                    fillRule="evenodd"
-                    d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                    clipRule="evenodd"
-                  />
-                </svg>
-                <span>
-                  Oikeus lentää yleisimmillä alle 2000 kg
-                  yksimoottorilentokoneilla
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <svg
-                  className="w-4 h-4 text-sred flex-shrink-0"
-                  fill="currentColor"
-                  viewBox="0 0 20 20"
-                >
-                  <path
-                    fillRule="evenodd"
-                    d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                    clipRule="evenodd"
-                  />
-                </svg>
-                <span>Blueskies ePPL-etäteoriakurssi</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <svg
-                  className="w-4 h-4 text-sred flex-shrink-0"
-                  fill="currentColor"
-                  viewBox="0 0 20 20"
-                >
-                  <path
-                    fillRule="evenodd"
-                    d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                    clipRule="evenodd"
-                  />
-                </svg>
-                <span>Vähintään 30 lentotuntia</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <svg
-                  className="w-4 h-4 text-sred flex-shrink-0"
-                  fill="currentColor"
-                  viewBox="0 0 20 20"
-                >
-                  <path
-                    fillRule="evenodd"
-                    d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                    clipRule="evenodd"
-                  />
-                </svg>
-                <span>Ikäraja: 17 vuotta</span>
-              </div>
+              <CheckItem>Oikeus lentää yleisimmillä alle 2000 kg yksimoottorilentokoneilla</CheckItem>
+              <CheckItem>Verkkoteoriakurssi</CheckItem>
+              <CheckItem>Vähintään 30 lentotuntia</CheckItem>
+              <CheckItem>Ikäraja: 17 vuotta</CheckItem>
               <div className="mt-4 pt-4 border-t border-swhite/20">
                 <p className="text-sred font-bold text-lg">
                   Hinta {getPrice("LAPL")}
@@ -151,9 +109,39 @@ export default async function Page() {
             </div>
           </SolidCard>
 
+          {/* LAPL flown on the motor glider (OH-386) */}
+          <SolidCard
+            title="LAPL(A) TMG-luokkakelpuutuksella"
+            description="Kevyiden ilma-alusten lentäjän lupakirja RF 5 -moottoripurjelentokoneella"
+            icon={<PlaneIcon size={48} />}
+            variant="default"
+          >
+            <div className="mt-4 space-y-2 text-swhite/80 text-sm">
+              <p className="text-swhite/90 mb-3">
+                Suunniteltu harrasteilmailuun Euroopassa
+              </p>
+              <CheckItem>Oikeus lentää TMG-moottoripurjelentokoneella</CheckItem>
+              <CheckItem>Lisäkoulutuksella oikeus lentää SEP-koneilla (esim. Cessna)</CheckItem>
+              <CheckItem>Verkkoteoriakurssi</CheckItem>
+              <CheckItem>Vähintään 30 lentotuntia</CheckItem>
+              <CheckItem>Ikäraja: 17 vuotta</CheckItem>
+              <CheckItem>
+                Koulutuskoneena kerhon{" "}
+                <Link href="/kalusto/OH-386" className="underline underline-offset-4 hover:text-swhite">
+                  Tuulia, OH-386
+                </Link>
+              </CheckItem>
+              <div className="mt-4 pt-4 border-t border-swhite/20">
+                <p className="text-sred font-bold text-lg">
+                  Hinta {getPrice("LAPL-TMG")}
+                </p>
+              </div>
+            </div>
+          </SolidCard>
+
           {/* PPL - Private Pilot License */}
           <SolidCard
-            title="PPL(A)"
+            title="PPL(A) SEP-luokkakelpuutuksella"
             description="Yksityislentäjän lupakirja"
             icon={<PlaneIcon size={48} />}
             variant="highlighted"
@@ -162,65 +150,10 @@ export default async function Page() {
               <p className="text-swhite/90 mb-3">
                 Voit lentää yksin tai matkustajien kanssa harrastemielessä
               </p>
-              <div className="flex items-center gap-2">
-                <svg
-                  className="w-4 h-4 text-sred flex-shrink-0"
-                  fill="currentColor"
-                  viewBox="0 0 20 20"
-                >
-                  <path
-                    fillRule="evenodd"
-                    d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                    clipRule="evenodd"
-                  />
-                </svg>
-                <span>
-                  Voi olla ensimmäinen askel kohti ammatti-ilmailua, laajemmat
-                  mahdollisuudet vrt. LAPL lupakirjaan
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <svg
-                  className="w-4 h-4 text-sred flex-shrink-0"
-                  fill="currentColor"
-                  viewBox="0 0 20 20"
-                >
-                  <path
-                    fillRule="evenodd"
-                    d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                    clipRule="evenodd"
-                  />
-                </svg>
-                <span>Blueskies ePPL-etäteoriakurssi</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <svg
-                  className="w-4 h-4 text-sred flex-shrink-0"
-                  fill="currentColor"
-                  viewBox="0 0 20 20"
-                >
-                  <path
-                    fillRule="evenodd"
-                    d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                    clipRule="evenodd"
-                  />
-                </svg>
-                <span>Vähintään 45 lentotuntia</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <svg
-                  className="w-4 h-4 text-sred flex-shrink-0"
-                  fill="currentColor"
-                  viewBox="0 0 20 20"
-                >
-                  <path
-                    fillRule="evenodd"
-                    d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                    clipRule="evenodd"
-                  />
-                </svg>
-                <span>Ikäraja: 17 vuotta</span>
-              </div>
+              <CheckItem>Voi olla ensimmäinen askel kohti ammatti-ilmailua, laajemmat mahdollisuudet vrt. LAPL lupakirjaan</CheckItem>
+              <CheckItem>Verkkoteoriakurssi</CheckItem>
+              <CheckItem>Vähintään 45 lentotuntia</CheckItem>
+              <CheckItem>Ikäraja: 17 vuotta</CheckItem>
               <div className="mt-4 pt-4 border-t border-swhite/20">
                 <p className="text-sred font-bold text-lg">
                   Hinta {getPrice("PPL")}
@@ -232,7 +165,7 @@ export default async function Page() {
           {/* TMG - Touring Motor Glider */}
           <SolidCard
             title="TMG"
-            description="TMG luokkakelpuutus"
+            description="TMG-luokkakelpuutus"
             icon={<PlaneIcon size={48} />}
             variant="default"
           >
@@ -241,79 +174,11 @@ export default async function Page() {
                 Mahdollistaa lentämisen moottoripurjelentokoneella vähintään
                 LAPL-lupakirjan laajennuksena
               </p>
-              <div className="flex items-center gap-2">
-                <svg
-                  className="w-4 h-4 text-sred flex-shrink-0"
-                  fill="currentColor"
-                  viewBox="0 0 20 20"
-                >
-                  <path
-                    fillRule="evenodd"
-                    d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                    clipRule="evenodd"
-                  />
-                </svg>
-                <span>Yhdistää purjelennon ja moottorilentämisen edut</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <svg
-                  className="w-4 h-4 text-sred flex-shrink-0"
-                  fill="currentColor"
-                  viewBox="0 0 20 20"
-                >
-                  <path
-                    fillRule="evenodd"
-                    d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                    clipRule="evenodd"
-                  />
-                </svg>
-                <span>
-                  Edullista moottorilentokokemusta mielenkiintoisella RF-5
-                  moottoripurjelentokoneella
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <svg
-                  className="w-4 h-4 text-sred flex-shrink-0"
-                  fill="currentColor"
-                  viewBox="0 0 20 20"
-                >
-                  <path
-                    fillRule="evenodd"
-                    d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                    clipRule="evenodd"
-                  />
-                </svg>
-                <span>Sisältää oikeuden lentää kannuspyöräkoneilla</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <svg
-                  className="w-4 h-4 text-sred flex-shrink-0"
-                  fill="currentColor"
-                  viewBox="0 0 20 20"
-                >
-                  <path
-                    fillRule="evenodd"
-                    d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                    clipRule="evenodd"
-                  />
-                </svg>
-                <span>Teoriakoulutus 4 tuntia</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <svg
-                  className="w-4 h-4 text-sred flex-shrink-0"
-                  fill="currentColor"
-                  viewBox="0 0 20 20"
-                >
-                  <path
-                    fillRule="evenodd"
-                    d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                    clipRule="evenodd"
-                  />
-                </svg>
-                <span>Vähintään 3 lentotuntia</span>
-              </div>
+              <CheckItem>Yhdistää purjelennon ja moottorilentämisen edut</CheckItem>
+              <CheckItem>Edullista moottorilentokokemusta mielenkiintoisella RF 5 moottoripurjelentokoneella</CheckItem>
+              <CheckItem>Sisältää oikeuden lentää kannuspyöräkoneilla</CheckItem>
+              <CheckItem>Teoriakoulutus 4 tuntia</CheckItem>
+              <CheckItem>Vähintään 3 lentotuntia</CheckItem>
               <div className="mt-4 pt-4 border-t border-swhite/20">
                 <p className="text-sred font-bold text-lg">
                   Hinta {getPrice("TMG")}
@@ -334,34 +199,8 @@ export default async function Page() {
                 Mahdollistaa lentämisen yöolosuhteissa vähintään LAPL-lupakirjan
                 laajennuksena
               </p>
-              <div className="flex items-center gap-2">
-                <svg
-                  className="w-4 h-4 text-sred flex-shrink-0"
-                  fill="currentColor"
-                  viewBox="0 0 20 20"
-                >
-                  <path
-                    fillRule="evenodd"
-                    d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                    clipRule="evenodd"
-                  />
-                </svg>
-                <span>NF-etäteoriakurssi</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <svg
-                  className="w-4 h-4 text-sred flex-shrink-0"
-                  fill="currentColor"
-                  viewBox="0 0 20 20"
-                >
-                  <path
-                    fillRule="evenodd"
-                    d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                    clipRule="evenodd"
-                  />
-                </svg>
-                <span>Vähintään 5 lentotuntia</span>
-              </div>
+              <CheckItem>NF-etäteoriakurssi</CheckItem>
+              <CheckItem>Vähintään 5 lentotuntia</CheckItem>
               <div className="mt-4 pt-4 border-t border-swhite/20">
                 <p className="text-sred font-bold text-lg">
                   Hinta {getPrice("NF")}
@@ -382,34 +221,8 @@ export default async function Page() {
                 Mahdollistaa purjelentokeneiden hinaamisen moottorikoneella
                 vähintään LAPL-lupakirjan laajennuksena
               </p>
-              <div className="flex items-center gap-2">
-                <svg
-                  className="w-4 h-4 text-sred flex-shrink-0"
-                  fill="currentColor"
-                  viewBox="0 0 20 20"
-                >
-                  <path
-                    fillRule="evenodd"
-                    d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                    clipRule="evenodd"
-                  />
-                </svg>
-                <span>Teoriakoulutus 5 tuntia</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <svg
-                  className="w-4 h-4 text-sred flex-shrink-0"
-                  fill="currentColor"
-                  viewBox="0 0 20 20"
-                >
-                  <path
-                    fillRule="evenodd"
-                    d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                    clipRule="evenodd"
-                  />
-                </svg>
-                <span>Hinauslentokoulutus vähintään 10 hinausta</span>
-              </div>
+              <CheckItem>Teoriakoulutus 5 tuntia</CheckItem>
+              <CheckItem>Hinauslentokoulutus vähintään 10 hinausta</CheckItem>
               <div className="mt-4 pt-4 border-t border-swhite/20">
                 <p className="text-sred font-bold text-lg">
                   Hinta {getPrice("TOW")}
@@ -756,8 +569,7 @@ export default async function Page() {
             Lentokoulutus käytännössä
           </h2>
           <p className="text-lg text-swhite/80 text-center max-w-3xl mx-auto mb-12">
-            Lentokoulutus koostuu Blue Skies Aviationin tarjoamista
-            etäteoriaopinnoista ja käytännön lentokoulutuksesta Savonlinnan
+            Lentokoulutus koostuu verkossa suoritettavista teoriaopinnoista ja käytännön lentokoulutuksesta Savonlinnan
             lentokentällä. Käytännön lentokoulutus sisältää erilaisia
             harjoituksia ja tehtäviä, jotka kehittävät lentotaitojasi ja
             valmistelevat sinut lupakirjakokeeseen.

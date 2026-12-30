@@ -100,6 +100,14 @@ test("a membership fee from the price list: written, sent, seen and paid", async
   await expect(payment).toContainText(`${invoice.reference.slice(0, 4)} ${invoice.reference.slice(4)}`);
   await expect(payment.locator(".font-mono")).toHaveText(/^4\d{53}$/);
 
+  // ...and downloads it as the PDF the email carries
+  await expect(memberPage.getByRole("link", { name: "Lataa PDF" })).toHaveAttribute("href", `/jasenalue/laskut/${id}/pdf`);
+  const pdf = await memberPage.request.get(`/jasenalue/laskut/${id}/pdf`);
+  expect(pdf.headers()["content-type"]).toBe("application/pdf");
+  expect(pdf.headers()["content-disposition"]).toContain(`lasku-${number}.pdf`);
+  expect((await pdf.body()).subarray(0, 5).toString()).toBe("%PDF-");
+  expect((await page.request.get(`/admin/laskut/${id}/pdf`)).status()).toBe(200);
+
   // Paid
   await page.getByRole("button", { name: "Merkitse maksetuksi" }).click();
   await expect(page.getByRole("button", { name: "Peru maksu" })).toBeVisible();
@@ -109,6 +117,7 @@ test("a membership fee from the price list: written, sent, seen and paid", async
   // A member can't open someone else's or a made-up invoice
   const missing = await memberPage.goto(`/jasenalue/laskut/${id + 100000}`);
   expect(missing?.status()).toBe(404);
+  expect((await memberPage.request.get(`/jasenalue/laskut/${id + 100000}/pdf`)).status()).toBe(404);
   await member.close();
 
   const csv = await (await page.request.get("/admin/laskut/csv")).text();
@@ -122,9 +131,16 @@ test("drafts sent together from the list; one without email is issued for printi
 
   await page.goto("/admin/laskut/uusi");
   await page.getByLabel("Otsikko").fill(batch);
+  // The button says what is missing
+  const create = page.getByRole("button", { name: "Luo luonnokset" });
+  const missing = page.locator("form").getByRole("alert");
+  await create.click();
+  await expect(missing).toHaveText("Lisää laskulle vähintään yksi rivi.");
+  // A typed row counts without pressing "Lisää rivi"
   await page.getByLabel("Selite").fill("Avain yhdistyksen tiloihin");
   await page.getByLabel("À-hinta €").fill("25");
-  await page.getByRole("button", { name: "Lisää rivi" }).click();
+  await create.click();
+  await expect(missing).toHaveText("Valitse, kenelle lasku tehdään.");
   await page.getByLabel("Hae nimellä tai sähköpostilla").fill(accounts.user!.email);
   await page.getByRole("checkbox", { name: /E2E user/ }).check();
   // Someone outside the member list, with no email address

@@ -9,25 +9,33 @@ import WeatherWidget from "@/components/weatherWidget";
 import ContentSection from "@/components/contentSection";
 import CallToAction from "@/components/callToAction";
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { auth } from "@/auth";
+import LoginDialog from "@/components/auth/loginDialog";
+import { loginPrompt, type LoginParams } from "@/utilities/loginPrompt";
 import Backdrop from "@/components/backdrop";
 import JsonLd from "@/components/jsonLd";
 import { clubJsonLd, pageMetadata } from "@/utilities/seo";
 
 export const metadata = pageMetadata({
-  title: "Savonlinnan Lentokerho – lentokoulutusta ja esittelylentoja",
+  title: "Savonlinnan Lentokerho",
   absoluteTitle: true,
   description:
     "Lentokerho Savonlinnan lentoasemalla vuodesta 1962. Lentokoulutusta (PPL, LAPL, purjelento), esittelylentoja ja kuusi kerhokonetta. Tervetuloa lentämään!",
   path: "/",
 });
 
-export default async function Page() {
+export default async function Page({ searchParams }: { searchParams: Promise<LoginParams> }) {
+  const login = loginPrompt(await searchParams);
+  if (login && (await auth())?.user?.id) redirect(login.target);
+
   // One query for both places the bulletins show (desktop sidebar, mobile section)
   const { result: bulletins } = await fetchPublishedBulletins(5);
 
   return (
     <div className="min-h-screen flex flex-col w-full">
       <JsonLd data={clubJsonLd} />
+      {login && <LoginDialog target={login.target} notice={login.notice} />}
 
       {/* Hero Section */}
       <section className="relative w-full min-h-screen flex items-center justify-center overflow-hidden">

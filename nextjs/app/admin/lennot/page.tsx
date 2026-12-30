@@ -102,7 +102,7 @@ export default async function FlightsAdminPage({ searchParams }: PageProps) {
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Lennot</h1>
           <p className="text-gray-600 mt-2">
-            Lentopäiväkirjan kopio kerhon Google-taulukosta. Lentoja muokataan
+            Matkapäiväkirjan kopio kerhon Google-taulukosta. Lentoja muokataan
             taulukossa; tämä sivu näyttää ne ja kertoo, mitä pitää tarkistaa.
           </p>
         </div>

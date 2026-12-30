@@ -3,7 +3,11 @@ import "server-only";
 import { google } from "googleapis";
 import connectionPool from "@/utilities/db";
 import { logger } from "@/utilities/logger";
-import { buildMime, Mailbox } from "@/utilities/mime";
+import { buildMime, Mailbox, MimeMessage } from "@/utilities/mime";
+import { getInvoice, getInvoiceSettings } from "@/utilities/invoiceData";
+import { invoicePdfName, readInvoiceAsset, renderInvoicePdf } from "@/utilities/invoicePdf";
+import { LOGO_CID } from "@/utilities/invoiceEmail";
+import { ISSUER } from "@/utilities/invoices";
 import {
   describeMailError,
   MAIL_PURPOSES,
@@ -39,14 +43,18 @@ export interface OutgoingEmail {
   createdBy?: string | null;
   invoiceId?: number | null; // the invoice it sends
   bulletinId?: number | null; // the bulletin it sends
+  // In the dev environment, where to send it instead of MAIL_REDIRECT_TO;
+  // ignored when mail goes to its recipients
+  redirectTo?: string | null;
 }
 
 /** Stores a message to send, with the current MAIL_MODE; deliverEmails sends it */
 export async function queueEmail(db: Queryable, email: OutgoingEmail): Promise<number> {
   const purpose = MAIL_PURPOSES[email.purpose];
+  const mode = mailMode();
   const response = await db.query(
-    `INSERT INTO email_outbox (from_name, reply_to, kind, to_address, to_name, subject, body_text, body_html, created_by, invoice_id, bulletin_id, queued_mode)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id`,
+    `INSERT INTO email_outbox (from_name, reply_to, kind, to_address, to_name, subject, body_text, body_html, created_by, invoice_id, bulletin_id, queued_mode, redirect_to)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
     [
       purpose.name,
       purpose.replyTo,
@@ -59,7 +67,8 @@ export async function queueEmail(db: Queryable, email: OutgoingEmail): Promise<n
       email.createdBy ?? null,
       email.invoiceId ?? null,
       email.bulletinId ?? null,
-      mailMode(),
+      mode,
+      mode === "redirect" ? email.redirectTo || null : null,
     ]
   );
   return response.rows[0].id;
@@ -92,6 +101,29 @@ async function sendWithGmail(client: OAuth2Client, mime: string): Promise<string
   return response.data.id ?? null;
 }
 
+/**
+ * An invoice's email carries the invoice as a PDF, and the logo its HTML
+ * shows. Made when sending: a sent invoice doesn't change, so a retry gets the
+ * same one.
+ */
+async function invoiceFiles(invoiceId: number): Promise<Pick<MimeMessage, "attachments" | "images">> {
+  const [invoice, settings, logo] = await Promise.all([
+    getInvoice(invoiceId),
+    getInvoiceSettings(),
+    readInvoiceAsset("logo-email.png"),
+  ]);
+  if (!invoice) throw new Error("Laskua ei löytynyt");
+  const pdf = await renderInvoicePdf(invoice, {
+    issuer: ISSUER,
+    contactEmail: MAIL_PURPOSES.billing.replyTo,
+    footer: settings.footer,
+  });
+  return {
+    attachments: [{ filename: invoicePdfName(invoice), contentType: "application/pdf", content: pdf }],
+    images: [{ cid: LOGO_CID, filename: "logo.png", contentType: "image/png", content: logo }],
+  };
+}
+
 export type DeliveryStatus = "sent" | "held" | "failed" | "skipped";
 
 export interface Delivery {
@@ -117,7 +149,7 @@ async function deliverOne(id: number): Promise<Delivery> {
        AND NOT EXISTS (
          SELECT 1 FROM invoices i WHERE i.id = email_outbox.invoice_id AND i.status = 'cancelled'
        )
-     RETURNING from_name, reply_to, to_address, to_name, subject, body_text, body_html`,
+     RETURNING kind, invoice_id, from_name, reply_to, to_address, to_name, subject, body_text, body_html, redirect_to`,
     [id, mode]
   );
   const row = claimed.rows[0];
@@ -138,18 +170,22 @@ async function deliverOne(id: number): Promise<Delivery> {
       html: row.body_html,
     };
     if (mode === "redirect") {
-      message = redirected(message, redirectAddress()!);
+      message = redirected(message, row.redirect_to ?? redirectAddress()!);
     }
+    const files = row.kind === "invoice" && row.invoice_id ? await invoiceFiles(row.invoice_id) : {};
     const providerId = await sendWithGmail(
       account.client,
       buildMime({
         from: { address: account.address, name: row.from_name },
         replyTo: row.reply_to ? { address: row.reply_to } : undefined,
         ...message,
+        ...files,
       })
     );
     await connectionPool.query(
-      `UPDATE email_outbox SET status = 'sent', sent_at = NOW(), delivered_to = $2, provider_id = $3
+      // queued_mode is empty when the recipient was removed while it was sent
+      `UPDATE email_outbox SET status = 'sent', sent_at = NOW(), provider_id = $3,
+         delivered_to = CASE WHEN queued_mode IS NOT NULL THEN $2 END
        WHERE id = $1`,
       [id, message.to.address, providerId]
     );

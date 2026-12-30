@@ -93,6 +93,22 @@ test("marks flights checked, and refuses rows that changed meanwhile", async ({ 
   await expect(checked).toContainText("Tarkistettu");
   await expect(checked).toContainText("E2E admin");
 
+  // As if one was edited in the sheet after that: it needs a new check
+  await query(
+    `UPDATE sheet_flights SET checked_hash = 'before'
+     WHERE sheet_row = 27 AND id IN (SELECT flight_id FROM flight_status_changes
+       WHERE changed_by = (SELECT id FROM users WHERE email = $1))`,
+    [accounts.admin!.email]
+  );
+  await page.goto("/admin/lennot?nakyma=tarkistamatta");
+  await expect(page.getByLabel(rows[1], { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Muutettu tarkistuksen jälkeen")).toHaveCount(1);
+  await page.getByLabel(rows[0], { exact: true }).check();
+  await page.getByRole("button", { name: "Merkitse tarkistetuksi" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "1 lento: tarkistettu." })).toBeVisible();
+  await expect(page.getByLabel(rows[0], { exact: true })).toHaveCount(0);
+  await page.goto("/admin/lennot?kuukausi=2026-09");
+
   // Back to Kirjattu, as the fixture had them
   for (const row of rows) await page.getByLabel(row, { exact: true }).check();
   await page.getByRole("button", { name: "Palauta kirjatuksi" }).click();

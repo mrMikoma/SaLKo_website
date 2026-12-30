@@ -14,6 +14,7 @@ import {
   FreeHourSettings,
   LineKind,
   PayerBill,
+  PeriodCharge,
   payerOf,
   PayerType,
   PeriodBill,
@@ -110,7 +111,7 @@ export async function getBillingPeriod(id: number): Promise<BillingPeriod | null
 const FLIGHT_SELECT = `
   SELECT f.id, f.registration, f.sheet_row, f.flight_date, f.pic_name, f.second_name,
          f.departure, f.arrival, f.takeoff_at, f.landing_at, f.airborne_minutes, f.landings,
-         f.purpose_code, f.status, f.input_hash
+         f.purpose_code, f.status, f.input_hash, f.checked_hash
   FROM sheet_flights f`;
 
 function toFlight(row: Record<string, unknown>): BillingFlight {
@@ -130,6 +131,7 @@ function toFlight(row: Record<string, unknown>): BillingFlight {
     purposeCode: (row.purpose_code as string) ?? null,
     status: (row.status as string) ?? null,
     inputHash: (row.input_hash as string) ?? null,
+    checkedHash: (row.checked_hash as string) ?? null,
   };
 }
 
@@ -156,6 +158,39 @@ async function openPeriodFlights(period: BillingPeriod, first: boolean) {
   return response.rows.map(toFlight);
 }
 
+export interface FlightsOutsidePeriods {
+  count: number;
+  flights: { registration: string; sheetRow: number; flightDate: string }[]; // the latest ones
+}
+
+/**
+ * Flights no period will bill: not billed yet, and dated in a gap between
+ * periods, before the first one, or in the future (a typing error). Those
+ * after the latest period only wait for the next one.
+ */
+export async function getFlightsOutsidePeriods(): Promise<FlightsOutsidePeriods> {
+  const response = await connectionPool.query(
+    `SELECT f.registration, f.sheet_row, f.flight_date, count(*) OVER ()::int AS total
+     FROM sheet_flights f
+     WHERE f.missing_since IS NULL AND NOT ${BILLED} AND NOT ${BILLED_BY_HAND}
+       AND NOT EXISTS (
+         SELECT 1 FROM billing_periods p WHERE f.flight_date BETWEEN p.starts_on AND p.ends_on)
+       AND EXISTS (SELECT 1 FROM billing_periods)
+       AND (f.flight_date < (SELECT max(ends_on) FROM billing_periods)
+            OR f.flight_date > (NOW() AT TIME ZONE 'Europe/Helsinki')::date)
+     ORDER BY f.flight_date DESC, f.registration, f.sheet_row
+     LIMIT 10`
+  );
+  return {
+    count: response.rows[0]?.total ?? 0,
+    flights: response.rows.map((row) => ({
+      registration: row.registration,
+      sheetRow: row.sheet_row,
+      flightDate: day(row.flight_date),
+    })),
+  };
+}
+
 /** Flights billed in a closed period that have changed in the sheet since */
 async function changedSinceBilling(): Promise<ChangedFlight[]> {
   const response = await connectionPool.query(
@@ -174,8 +209,10 @@ async function changedSinceBilling(): Promise<ChangedFlight[]> {
   if (response.rows.length === 0) return [];
   const ids = response.rows.map((row) => row.billed_id);
   const lines = await connectionPool.query(
-    `SELECT payer_key, kind, flight_id, minutes, amount_cents FROM billing_lines
-     WHERE flight_id = ANY($1::uuid[]) AND kind IN ('flight', 'adjustment')`,
+    `SELECT payer_key, kind, flight_id, minutes, amount_cents, registration, flight_date, purpose_code
+     FROM billing_lines
+     WHERE flight_id = ANY($1::uuid[]) AND kind IN ('flight', 'adjustment')
+     ORDER BY id`,
     [ids]
   );
   return response.rows.map((row) => ({
@@ -190,6 +227,9 @@ async function changedSinceBilling(): Promise<ChangedFlight[]> {
           flightId: line.flight_id,
           minutes: line.minutes,
           amountCents: line.amount_cents,
+          registration: line.registration,
+          flightDate: line.flight_date ? day(line.flight_date) : null,
+          purposeCode: line.purpose_code,
         })
       ),
   }));
@@ -250,7 +290,35 @@ async function freeHourPositions(
   return positions;
 }
 
+export interface Charge extends PeriodCharge {
+  quantity: number;
+  unit: string;
+  unitCents: number;
+}
+
+export async function getPeriodCharges(periodId: number): Promise<Charge[]> {
+  const response = await connectionPool.query(
+    `SELECT id, payer_key, payer_name, user_id, line_date, description, quantity, unit, unit_cents, amount_cents
+     FROM billing_charges WHERE period_id = $1 ORDER BY payer_name, id`,
+    [periodId]
+  );
+  return response.rows.map((row) => ({
+    id: row.id,
+    payerKey: row.payer_key,
+    payerName: row.payer_name,
+    userId: row.user_id,
+    date: row.line_date ? day(row.line_date) : null,
+    description: row.description,
+    quantity: Number(row.quantity),
+    unit: row.unit,
+    unitCents: row.unit_cents,
+    amountCents: row.amount_cents,
+  }));
+}
+
 export interface OpenPeriodBill {
+  // The other charges the bill includes
+  charges: Charge[];
   bill: PeriodBill;
   flights: BillingFlight[];
 }
@@ -263,12 +331,48 @@ export async function computeOpenPeriod(period: BillingPeriod): Promise<OpenPeri
   );
   const first = firstOpen.rows[0]?.id === period.id;
   const flights = await openPeriodFlights(period, first);
-  const [earlierEligible, changed] = await Promise.all([
+  const [charges, earlierEligible, changed] = await Promise.all([
+    getPeriodCharges(period.id),
     freeHourPositions(period, flights, ctx),
     // Corrections go into the first open period
     first ? changedSinceBilling() : Promise.resolve([]),
   ]);
-  return { bill: billPeriod({ flights, earlierEligible, changed }, ctx), flights };
+  return { bill: billPeriod({ flights, earlierEligible, changed, charges }, ctx), flights, charges };
+}
+
+/**
+ * One payer's lines in a closed period, the flights among them that have
+ * changed in the sheet since (null: removed), and those already corrected by a
+ * later period's "Korjaus" line
+ */
+export async function getCorrectionInput(periodId: number, payerKey: string) {
+  const [lines, changed] = await Promise.all([
+    connectionPool.query(`${LINE_SELECT} WHERE l.period_id = $1 AND l.payer_key = $2 ORDER BY l.flight_date, l.id`, [
+      periodId,
+      payerKey,
+    ]),
+    connectionPool.query(
+      `SELECT l.flight_id,
+              EXISTS (SELECT 1 FROM billing_lines later
+                      WHERE later.flight_id = l.flight_id AND later.period_id <> l.period_id AND later.id > l.id) AS later
+       FROM billing_lines l
+       LEFT JOIN sheet_flights f ON f.id = l.flight_id AND f.missing_since IS NULL
+       WHERE l.period_id = $1 AND l.payer_key = $2 AND l.kind = 'flight'
+         AND f.input_hash IS DISTINCT FROM l.input_hash`,
+      [periodId, payerKey]
+    ),
+  ]);
+  const ids = changed.rows.filter((row) => !row.later).map((row) => row.flight_id as string);
+  const flights = await connectionPool.query(
+    `${FLIGHT_SELECT} WHERE f.missing_since IS NULL AND f.id = ANY($1::uuid[])`,
+    [ids]
+  );
+  const found = new Map(flights.rows.map(toFlight).map((flight) => [flight.id, flight]));
+  return {
+    lines: lines.rows.map(toLine),
+    current: new Map(ids.map((id) => [id, found.get(id) ?? null])),
+    correctedLater: changed.rows.length - ids.length,
+  };
 }
 
 export interface PayerStatus {
@@ -306,7 +410,7 @@ function toLine(row: Record<string, unknown>): BillLine {
   };
 }
 
-const LINE_ORDER: Record<LineKind, number> = { flight: 0, minimum: 1, credit: 2, adjustment: 3, unbilled: 4 };
+const LINE_ORDER: Record<LineKind, number> = { flight: 0, minimum: 1, credit: 2, adjustment: 3, unbilled: 4, charge: 5 };
 
 /** A closed period as it was billed */
 async function closedPeriodBill(period: BillingPeriod) {
@@ -331,7 +435,8 @@ async function closedPeriodBill(period: BillingPeriod) {
       .filter((l) => l.payerKey === row.payer_key)
       .map((l) => l.line)
       .sort((a, b) => (a.flightDate ?? "").localeCompare(b.flightDate ?? "") || LINE_ORDER[a.kind] - LINE_ORDER[b.kind]);
-    const flights = own.filter((line) => line.kind === "flight");
+    // A correction leaves an empty line for a flight taken off the bill
+    const flights = own.filter((line) => line.kind === "flight" && (line.minutes !== 0 || line.amountCents !== 0));
     return {
       key: row.payer_key,
       name: row.payer_name,

@@ -4,6 +4,10 @@ const deploymentVersion = process.env.DEPLOYMENT_VERSION?.replace(/[^A-Za-z0-9_-
 
 module.exports = {
   output: "standalone",
+  // Reads its data files from its own folder, so it isn't bundled
+  serverExternalPackages: ["pdfkit"],
+  // The invoice PDF's fonts and logo (utilities/invoicePdf.ts), read at run time
+  outputFileTracingIncludes: { "/*": ["./assets/invoice/**"] },
   // Inlined at build time for the footer; empty in local builds
   env: {
     APP_VERSION: process.env.DEPLOYMENT_VERSION || "",
@@ -21,6 +25,18 @@ module.exports = {
   // 50 for the photos behind dark overlays (components/backdrop.tsx), 75 for
   // the rest. Only listed qualities are served.
   images: { qualities: [50, 75] },
+  async redirects() {
+    return [
+      // The aircraft's log was called Lentopäiväkirja until 12/2026
+      {
+        source: "/jasenalue/lentopaivakirja/:path*",
+        destination: "/jasenalue/matkapaivakirja/:path*",
+        permanent: true,
+      },
+      // The login was a page of its own until 12/2026; ?paluu= comes along
+      { source: "/auth/kirjaudu", destination: "/", permanent: false },
+    ];
+  },
   // Basic protection on every page: no framing by other sites (clickjacking),
   // no content-type guessing, no full URLs sent to other sites (a password
   // reset link carries its token in the URL), and HTTPS only for a year once a

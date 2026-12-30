@@ -33,6 +33,11 @@ describe("checking flights against the paper book", () => {
     statusSet[STATUS] = "Tarkistettu";
     expect(hashOf(statusSet)).toBe(original);
 
+    // Typed over its formula
+    const airborneChanged = row();
+    airborneChanged[8] = 0.04;
+    expect(hashOf(airborneChanged)).not.toBe(original);
+
     const takeoffFixed = row();
     takeoffFixed[TAKEOFF] = 0.775;
     expect(hashOf(takeoffFixed)).not.toBe(original);

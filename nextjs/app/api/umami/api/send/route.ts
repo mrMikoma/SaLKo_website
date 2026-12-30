@@ -33,6 +33,19 @@ async function readCapped(request: NextRequest): Promise<string | null> {
   return Buffer.concat(chunks).toString("utf8");
 }
 
+// Not counted: the login over the front page (/?paluu=…), as bots trying
+// /admin land there and buried the real visits, and the /auth pages. The
+// tracker leaves the query out of its address, but the browser's Referer has it.
+function isLoginPage(body: string, page: string | null): boolean {
+  try {
+    if (page && new URL(page).searchParams.has("paluu")) return true;
+    const url = JSON.parse(body)?.payload?.url;
+    return typeof url === "string" && new URL(url, "http://localhost").pathname.startsWith("/auth/");
+  } catch {
+    return false;
+  }
+}
+
 export async function POST(request: NextRequest) {
   const umamiUrl = process.env.UMAMI_INTERNAL_URL || "http://salko-umami:3000";
 
@@ -41,6 +54,7 @@ export async function POST(request: NextRequest) {
     if (body === null) {
       return new NextResponse(null, { status: 413 });
     }
+    if (isLoginPage(body, request.headers.get("referer"))) return NextResponse.json({});
 
     const response = await fetch(`${umamiUrl}/api/send`, {
       method: "POST",

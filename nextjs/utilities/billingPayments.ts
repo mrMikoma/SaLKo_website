@@ -1,6 +1,8 @@
 import "server-only";
 
+import type { PoolClient } from "pg";
 import connectionPool from "@/utilities/db";
+import type { ActionResult } from "@/utilities/actionResult";
 import {
   BillingCellUpdate,
   FlightSheetWriteError,
@@ -9,6 +11,37 @@ import {
 import { logger } from "@/utilities/logger";
 
 const log = logger.child({ module: "billing" });
+
+/**
+ * Closing a period and correcting a sent bill both work out amounts from the
+ * billed lines and then store them, so they take turns: each starts with what
+ * the other stored, and a change is never billed twice. The work gets the
+ * transaction the lock lasts for; it is saved only if the answer is a success.
+ */
+export async function withBillingLock<T>(
+  work: (client: PoolClient) => Promise<ActionResult<T>>
+): Promise<ActionResult<T>> {
+  const client = await connectionPool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("SET LOCAL lock_timeout = '30s'");
+    try {
+      await client.query("SELECT pg_advisory_xact_lock(hashtext('billing-lines'))");
+    } catch (error) {
+      if ((error as { code?: string }).code !== "55P03") throw error;
+      await client.query("ROLLBACK");
+      return { status: "error", error: "Toinen laskutuksen tallennus on kesken. Yritä hetken päästä uudelleen." };
+    }
+    const result = await work(client);
+    await client.query(result.status === "success" ? "COMMIT" : "ROLLBACK");
+    return result;
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+}
 
 /**
  * writeBillingCells for several aircraft tabs. Each tab is one write, but
@@ -56,7 +89,8 @@ export async function writePayerPaid(
   const flights = await connectionPool.query(
     `SELECT l.flight_id, l.registration FROM billing_lines l
      JOIN sheet_flights f ON f.id = l.flight_id AND f.missing_since IS NULL
-     WHERE l.period_id = $1 AND l.payer_key = $2 AND l.kind = 'flight'`,
+     WHERE l.period_id = $1 AND l.payer_key = $2 AND l.kind = 'flight'
+       AND (l.minutes <> 0 OR l.amount_cents <> 0)`,
     [periodId, payerKey]
   );
   const updates = new Map<string, BillingCellUpdate[]>();

@@ -27,6 +27,8 @@ const NewInvoiceForm = ({
   const [title, setTitle] = useState("");
   const [message, setMessage] = useState("");
   const [lines, setLines] = useState<LineForm[]>([]);
+  // Typed but not added with "Lisää rivi": it goes on the invoice too
+  const [typed, setTyped] = useState<LineForm | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [filter, setFilter] = useState("");
   const [other, setOther] = useState({ enabled: false, name: "", email: "", address: "" });
@@ -51,6 +53,9 @@ const NewInvoiceForm = ({
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    const allLines = typed ? [...lines, typed] : lines;
+    if (allLines.length === 0) return setError("Lisää laskulle vähintään yksi rivi.");
+    if (count === 0) return setError("Valitse, kenelle lasku tehdään.");
     startTransition(async () => {
       const result = await callAction(() =>
         createInvoices({
@@ -58,7 +63,7 @@ const NewInvoiceForm = ({
           other: other.enabled ? { name: other.name, email: other.email, address: other.address } : null,
           title,
           message,
-          lines,
+          lines: allLines,
         })
       );
       if (result.status === "error") {
@@ -146,7 +151,7 @@ const NewInvoiceForm = ({
             </tfoot>
           </table>
         )}
-        <LineFields presets={presets} idPrefix="new-line" onAdd={(line) => setLines([...lines, line])} />
+        <LineFields presets={presets} idPrefix="new-line" onAdd={(line) => setLines([...lines, line])} onTyped={setTyped} />
       </section>
 
       <section className={card}>
@@ -255,10 +260,13 @@ const NewInvoiceForm = ({
       </section>
 
       <div className="flex flex-wrap items-center gap-4">
-        <button type="submit" disabled={isPending || count === 0 || lines.length === 0} className={primaryButton}>
-          {isPending ? "Luodaan…" : `Luo ${count} ${count === 1 ? "luonnos" : "luonnosta"}`}
+        <button type="submit" disabled={isPending} className={primaryButton}>
+          {isPending ? "Luodaan…" : count === 0 ? "Luo luonnokset" : `Luo ${count} ${count === 1 ? "luonnos" : "luonnosta"}`}
         </button>
-        <p className="text-sm text-gray-600">Luonnokset tarkistetaan ja lähetetään erikseen.</p>
+        <p className="text-sm text-gray-600">
+          {typed?.description.trim() && <>Mukaan tulee myös kirjoitettu rivi: {typed.description.trim()}. </>}
+          Luonnokset tarkistetaan ja lähetetään erikseen.
+        </p>
       </div>
       {error && (
         <p className="text-red-700" role="alert">

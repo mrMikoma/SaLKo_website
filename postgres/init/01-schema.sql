@@ -288,7 +288,10 @@ CREATE TABLE IF NOT EXISTS sheet_flights (
   missing_since TIMESTAMPTZ,
   -- Hash of the typed-in fields only (not the running totals), so a status
   -- change can tell whether the flight changed after the biller saw it
-  input_hash TEXT
+  input_hash TEXT,
+  -- input_hash when the flight was marked Tarkistettu: a flight edited since
+  -- then needs a new check
+  checked_hash TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_sheet_flights_aircraft_date
@@ -303,7 +306,12 @@ CREATE TABLE IF NOT EXISTS flight_log_web_entries (
   user_id TEXT NOT NULL REFERENCES users (id),
   registration TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  undone_at TIMESTAMPTZ
+  undone_at TIMESTAMPTZ,
+  -- For the pilot's own logbook, in Finnish time: not in the sheet, not billed
+  off_block TIME,
+  on_block TIME,
+  -- The name the site wrote into the sheet for the member
+  logged_name TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_flight_log_web_entries_user
@@ -433,6 +441,7 @@ SELECT * FROM (VALUES
   ('other', NULL, 'Avain yhdistyksen tiloihin', '', 2500, '€', '', 160),
   ('other', NULL, 'Hihamerkki', '', 500, '€', '', 170),
   ('training', 'LAPL', 'LAPL-koulutus', '', 900000, '€', '', 180),
+  ('training', 'LAPL-TMG', 'LAPL-koulutus TMG-luokkakelpuutuksella (RF 5)', 'Sisältää lennot, opettajan palkkion, verkkoteorian ja lääkärintarkastuksen.', 650000, '€', '', 185),
   ('training', 'PPL', 'PPL-koulutus', '', 1300000, '€', '', 190),
   ('training', 'TMG', 'TMG-koulutus', '', NULL, '€', '', 200),
   ('training', 'NF', 'Yölentokelpuutus (NF)', '', NULL, '€', '', 210),
@@ -486,7 +495,7 @@ CREATE TABLE IF NOT EXISTS billing_lines (
   id SERIAL PRIMARY KEY,
   period_id INT NOT NULL REFERENCES billing_periods (id) ON DELETE CASCADE,
   payer_key TEXT, -- NULL on unbilled lines
-  kind TEXT NOT NULL CHECK (kind IN ('flight', 'minimum', 'credit', 'adjustment', 'unbilled')),
+  kind TEXT NOT NULL CHECK (kind IN ('flight', 'minimum', 'credit', 'adjustment', 'unbilled', 'charge')),
   flight_id UUID, -- sheet_flights.id; no foreign key, the row can leave the sheet
   registration TEXT,
   flight_date DATE,
@@ -502,6 +511,26 @@ CREATE TABLE IF NOT EXISTS billing_lines (
 
 CREATE INDEX IF NOT EXISTS idx_billing_lines_period ON billing_lines (period_id, payer_key);
 CREATE INDEX IF NOT EXISTS idx_billing_lines_flight ON billing_lines (flight_id);
+
+-- Other charges (hangar rent, rentals, fees…) added to a billing period. They
+-- are billed with the period's flights, on the same invoice.
+CREATE TABLE IF NOT EXISTS billing_charges (
+  id SERIAL PRIMARY KEY,
+  period_id INT NOT NULL REFERENCES billing_periods (id) ON DELETE CASCADE,
+  payer_key TEXT NOT NULL, -- as in billing_payers
+  payer_name TEXT NOT NULL,
+  user_id TEXT REFERENCES users (id) ON DELETE SET NULL,
+  line_date DATE,
+  description TEXT NOT NULL,
+  quantity NUMERIC(10, 2) NOT NULL,
+  unit TEXT NOT NULL,
+  unit_cents INT NOT NULL,
+  amount_cents INT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  created_by TEXT REFERENCES users (id) ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_billing_charges_period ON billing_charges (period_id);
 
 -- Hours per aircraft per year from before the flight log sheet, typed in on
 -- /admin/tilastot. Years the sheet has are counted from its flights instead.
@@ -601,9 +630,18 @@ CREATE TABLE IF NOT EXISTS email_outbox (
   invoice_id INT REFERENCES invoices (id) ON DELETE SET NULL, -- the invoice it sends
   -- MAIL_MODE when it was stored; it is only sent in that mode
   queued_mode TEXT CHECK (queued_mode IN ('off', 'redirect', 'send')),
+  -- In redirect mode: the test address the sender typed, instead of MAIL_REDIRECT_TO
+  redirect_to TEXT,
   bulletin_id INT REFERENCES bullets (id) ON DELETE SET NULL -- the bulletin it sends
 );
 
 CREATE INDEX IF NOT EXISTS idx_email_outbox_created ON email_outbox (created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_email_outbox_invoice ON email_outbox (invoice_id);
 CREATE INDEX IF NOT EXISTS idx_email_outbox_bulletin ON email_outbox (bulletin_id);
+
+-- Addresses and Google accounts removed from the site, as keyed hashes: a
+-- Google login doesn't make a new account for them (utilities/blockedLogins.ts)
+CREATE TABLE IF NOT EXISTS blocked_logins (
+  key_hash TEXT PRIMARY KEY,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
