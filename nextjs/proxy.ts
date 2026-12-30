@@ -2,6 +2,7 @@ import { auth } from "./auth";
 import { NextResponse, type NextRequest } from "next/server";
 import { adminHome, canOpenAdminPath } from "./utilities/roles";
 import { isAdminSectionOn } from "./utilities/features";
+import { isAdminPage, isScannerPath } from "./utilities/scannerPaths";
 
 // A visitor who isn't logged in goes to the login page, and from there on to
 // the page they asked for (app/auth/kirjaudu). When the session couldn't be
@@ -14,8 +15,12 @@ const toLogin = (req: NextRequest, unavailable: boolean) => {
   return NextResponse.redirect(url);
 };
 
+const notFound = () =>
+  new NextResponse("404", { status: 404, headers: { "content-type": "text/plain" } });
+
 export default auth((req) => {
   const { pathname } = req.nextUrl;
+  if (isScannerPath(pathname)) return notFound();
   // Server action calls (POSTs with a Next-Action header) go through: each
   // action checks the session itself and answers in words the page shows
   // ("Istuntosi on päättynyt…"), where a redirect would hand the call a login
@@ -41,8 +46,9 @@ export default auth((req) => {
 
   // The admin site: all of it for admins, their own sections for treasurers
   // (utilities/roles.ts). A member without either goes back to the front page.
-  if (pathname.startsWith("/admin")) {
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) {
     if (!session) {
+      if (!isAdminPage(pathname)) return notFound();
       return toLogin(req, req.auth?.error === "unavailable");
     }
     const roles = session.user.roles ?? [];

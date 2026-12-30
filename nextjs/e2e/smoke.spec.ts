@@ -36,6 +36,22 @@ for (const path of ["/jasenalue/profiili", "/jasenalue/matkapaivakirja", "/admin
   });
 }
 
+test("addresses only bots ask for get a bare 404, not a page or the login", async ({ request }) => {
+  for (const path of ["/CMS/index.php", "/wp-login.php", "/wp-admin/", "/.env", "/administrator", "/admin/login"]) {
+    const response = await request.get(path, { maxRedirects: 0 });
+    // Next first takes a slash off the end of an address
+    if (path.endsWith("/")) expect(response.status()).toBe(308);
+    else expect([path, response.status(), await response.text()]).toEqual([path, 404, "404"]);
+  }
+});
+
+test("the login page isn't counted in the statistics", async ({ request }) => {
+  const send = (url: string) =>
+    request.post("/api/umami/api/send", { data: { type: "event", payload: { url } } });
+  const login = await send("/auth/kirjaudu");
+  expect([login.status(), await login.json()]).toEqual([200, {}]);
+});
+
 test("/api/health answers ok when the database does", async ({ request }) => {
   const response = await request.get("/api/health");
   expect(response.status()).toBe(200);

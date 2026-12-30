@@ -33,6 +33,17 @@ async function readCapped(request: NextRequest): Promise<string | null> {
   return Buffer.concat(chunks).toString("utf8");
 }
 
+// The login pages aren't counted: bots trying /admin land there, and buried
+// the real visits
+function isLoginPage(body: string): boolean {
+  try {
+    const url = JSON.parse(body)?.payload?.url;
+    return typeof url === "string" && new URL(url, "http://localhost").pathname.startsWith("/auth/");
+  } catch {
+    return false;
+  }
+}
+
 export async function POST(request: NextRequest) {
   const umamiUrl = process.env.UMAMI_INTERNAL_URL || "http://salko-umami:3000";
 
@@ -41,6 +52,7 @@ export async function POST(request: NextRequest) {
     if (body === null) {
       return new NextResponse(null, { status: 413 });
     }
+    if (isLoginPage(body)) return NextResponse.json({});
 
     const response = await fetch(`${umamiUrl}/api/send`, {
       method: "POST",
