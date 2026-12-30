@@ -133,3 +133,6 @@ export function describeMailError(error: unknown, accountAddress: string | null)
   }
   return `Lähetys epäonnistui: ${message || String(error)}`.slice(0, 300);
 }
+
+/** What a removed member's address becomes in the messages sent to them (adminUserActions.ts) */
+export const REMOVED_ADDRESS = "poistettu@salko.invalid";

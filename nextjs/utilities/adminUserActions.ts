@@ -3,7 +3,10 @@
 import { createHash, randomBytes } from "crypto";
 import { z } from "zod";
 import { auth } from "@/auth";
+import type { PoolClient } from "pg";
 import pool from "@/utilities/db";
+import { inTransaction } from "@/utilities/transaction";
+import { blockLogins, unblockEmail } from "@/utilities/blockedLogins";
 import { SESSION_ENDED } from "@/utilities/errorText";
 import { hasPermission, PERMISSIONS, ROLES, validateRoles } from "@/utilities/roles";
 import { isFlightLogEnabled } from "@/utilities/features";
@@ -11,6 +14,7 @@ import { PasswordSchema } from "@/utilities/definitions";
 import { revalidatePath } from "next/cache";
 import * as bcrypt from "bcrypt";
 import { logger } from "@/utilities/logger";
+import { REMOVED_ADDRESS } from "@/utilities/mailConfig";
 import type { ActionResult } from "@/utilities/actionResult";
 
 const log = logger.child({ module: "admin-users" });
@@ -227,6 +231,29 @@ export async function setUserActive(
 }
 
 /**
+ * What anonymising and deleting an account both do, before its details go:
+ * a Google login doesn't bring it back, its reset link ends, and its name and
+ * address leave the sent messages. Messages still waiting are not sent.
+ * Invoices keep theirs: the Accounting Act requires them (docs/INVOICES.md).
+ */
+async function forgetAccount(client: PoolClient, userId: string): Promise<void> {
+  const account = (
+    await client.query("SELECT email, google_id FROM users WHERE id = $1 FOR UPDATE", [userId])
+  ).rows[0];
+  await client.query("DELETE FROM verification_tokens WHERE identifier = $1", [`password-reset:${userId}`]);
+  if (!account) return;
+  await blockLogins(client, account.email, account.google_id);
+  // Without queued_mode a message is never sent (utilities/mail.ts)
+  await client.query(
+    `UPDATE email_outbox
+     SET to_address = $2, to_name = NULL, delivered_to = NULL, redirect_to = NULL,
+         queued_mode = CASE WHEN status = 'sent' THEN queued_mode END
+     WHERE lower(to_address) = lower($1) AND kind <> 'invoice'`,
+    [account.email, REMOVED_ADDRESS]
+  );
+}
+
+/**
  * Anonymise a user who asked to be erased (admin only): the personal details
  * go, the account is deactivated, and their bookings stay as "Poistettu
  * käyttäjä". This can't be undone.
@@ -243,8 +270,10 @@ export async function anonymizeUser(userId: string): Promise<ActionResult> {
       return { status: "error", error: target.error };
     }
 
-    await pool.query(
-      `UPDATE users SET
+    await inTransaction(async (client) => {
+      await forgetAccount(client, userId);
+      await client.query(
+        `UPDATE users SET
          name = 'poistettu',
          full_name = 'Poistettu käyttäjä',
          email = 'poistettu-' || id || '@salko.invalid',
@@ -253,12 +282,9 @@ export async function anonymizeUser(userId: string): Promise<ActionResult> {
          deactivated_at = COALESCE(deactivated_at, NOW()), sessions_revoked_at = NOW(),
          session_version = session_version + 1
        WHERE id = $1`,
-      [userId]
-    );
-    await pool.query(
-      "DELETE FROM verification_tokens WHERE identifier = $1",
-      [`password-reset:${userId}`]
-    );
+        [userId]
+      );
+    });
 
     revalidatePath("/admin/users");
     revalidatePath("/admin");
@@ -294,11 +320,10 @@ export async function deleteUser(userId: string): Promise<ActionResult> {
       };
     }
 
-    await pool.query("DELETE FROM users WHERE id = $1", [userId]);
-    // verification_tokens has no foreign key to users
-    await pool.query("DELETE FROM verification_tokens WHERE identifier = $1", [
-      `password-reset:${userId}`,
-    ]);
+    await inTransaction(async (client) => {
+      await forgetAccount(client, userId);
+      await client.query("DELETE FROM users WHERE id = $1", [userId]);
+    });
 
     revalidatePath("/admin/users");
     revalidatePath("/admin");
@@ -402,6 +427,8 @@ export async function createCredentialUser(formData: {
       };
     }
 
+    // An address removed earlier may be used again: this is how a member returns
+    await unblockEmail(pool, email);
     await pool.query(
       `INSERT INTO users (email, password, name, full_name, roles, auth_provider, email_verified, phone, address, city, postal_code)
        VALUES ($1, $2, $3, $4, $5, 'credentials', true, '', '', '', '')`,
@@ -517,12 +544,22 @@ export async function updateUserInfo(
       }
     }
 
-    await pool.query(
-      `UPDATE users
-       SET name = $1, full_name = $2, email = $3, phone = $4, address = $5, city = $6, postal_code = $7
-       WHERE id = $8`,
-      [name, full_name, email, phone, address, city, postal_code, userId]
-    );
+    await inTransaction(async (client) => {
+      await client.query(
+        `UPDATE users
+         SET name = $1, full_name = $2, email = $3, phone = $4, address = $5, city = $6, postal_code = $7
+         WHERE id = $8`,
+        [name, full_name, email, phone, address, city, postal_code, userId]
+      );
+      if (email !== target.user.email.toLowerCase()) {
+        // The old address no longer leads to this account, so a Google login
+        // with it would make a new one past this account's lock. And a reset
+        // link went to whoever had that address.
+        await blockLogins(client, target.user.email, null);
+        await unblockEmail(client, email);
+        await client.query("DELETE FROM verification_tokens WHERE identifier = $1", [`password-reset:${userId}`]);
+      }
+    });
 
     revalidatePath("/admin/users");
     return { status: "success", result: null };

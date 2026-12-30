@@ -288,7 +288,10 @@ CREATE TABLE IF NOT EXISTS sheet_flights (
   missing_since TIMESTAMPTZ,
   -- Hash of the typed-in fields only (not the running totals), so a status
   -- change can tell whether the flight changed after the biller saw it
-  input_hash TEXT
+  input_hash TEXT,
+  -- input_hash when the flight was marked Tarkistettu: a flight edited since
+  -- then needs a new check
+  checked_hash TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_sheet_flights_aircraft_date
@@ -306,7 +309,9 @@ CREATE TABLE IF NOT EXISTS flight_log_web_entries (
   undone_at TIMESTAMPTZ,
   -- For the pilot's own logbook, in Finnish time: not in the sheet, not billed
   off_block TIME,
-  on_block TIME
+  on_block TIME,
+  -- The name the site wrote into the sheet for the member
+  logged_name TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_flight_log_web_entries_user
@@ -633,3 +638,10 @@ CREATE TABLE IF NOT EXISTS email_outbox (
 CREATE INDEX IF NOT EXISTS idx_email_outbox_created ON email_outbox (created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_email_outbox_invoice ON email_outbox (invoice_id);
 CREATE INDEX IF NOT EXISTS idx_email_outbox_bulletin ON email_outbox (bulletin_id);
+
+-- Addresses and Google accounts removed from the site, as keyed hashes: a
+-- Google login doesn't make a new account for them (utilities/blockedLogins.ts)
+CREATE TABLE IF NOT EXISTS blocked_logins (
+  key_hash TEXT PRIMARY KEY,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

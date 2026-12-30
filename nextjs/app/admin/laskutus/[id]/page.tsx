@@ -10,6 +10,7 @@ import { getPeriodCharges, getPeriodView } from "@/utilities/billingData";
 import { getInvoiceRecipients } from "@/utilities/invoiceData";
 import { invoicePresets } from "@/utilities/invoices";
 import { getPriceList } from "@/utilities/priceList";
+import FlightsOutsidePeriods from "@/components/billing/FlightsOutsidePeriods";
 import PeriodCharges from "@/components/billing/PeriodCharges";
 import { euros } from "@/utilities/billing";
 import { formatDateTime, formatFullDate, formatMinutes } from "@/utilities/flightFormat";
@@ -126,6 +127,8 @@ export default async function BillingPeriodPage({ params }: PageProps) {
           <OpenPeriodActions periodId={period.id} name={period.name} canClose={bill.blockers.length === 0} />
         </div>
       )}
+
+      {open && <FlightsOutsidePeriods />}
 
       {chargeForm && (
         <PeriodCharges

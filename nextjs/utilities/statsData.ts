@@ -2,6 +2,7 @@ import "server-only";
 
 import { DateTime } from "luxon";
 import connectionPool from "@/utilities/db";
+import { UNCHECKED } from "@/utilities/flightReviewSql";
 import { SHEET_ZONE } from "@/utilities/flightSheetParser";
 import {
   aircraftReport,
@@ -119,10 +120,7 @@ export async function getYearStats(year: number, requested: string | null): Prom
       laterEntriesAbove(year),
       connectionPool.query(
         `SELECT registration, count(*)::int AS count FROM sheet_flights f
-         WHERE missing_since IS NULL AND ${IN_YEAR}
-           AND (status IS NULL OR lower(trim(status)) NOT IN
-                ('tarkistettu', 'laskutettu', 'ei laskuteta', 'maksettu'))
-           AND NOT EXISTS (SELECT 1 FROM billing_lines b WHERE b.flight_id = f.id)
+         WHERE missing_since IS NULL AND ${IN_YEAR} AND ${UNCHECKED}
          GROUP BY registration`,
         [year]
       ),

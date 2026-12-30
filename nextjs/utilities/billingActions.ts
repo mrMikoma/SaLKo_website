@@ -1,6 +1,8 @@
 "use server";
 
 import { z } from "zod";
+import type { PoolClient } from "pg";
+import type { Session } from "next-auth";
 import { revalidatePath } from "next/cache";
 import pool from "@/utilities/db";
 import { auth } from "@/auth";
@@ -9,7 +11,7 @@ import { hasPermission } from "@/utilities/roles";
 import { isBillingEnabled } from "@/utilities/features";
 import { syncFlightSheets } from "@/utilities/flightSync";
 import { computeOpenPeriod, getBillingPeriod } from "@/utilities/billingData";
-import { writeBillingCellsToTabs, writePayerPaid } from "@/utilities/billingPayments";
+import { withBillingLock, writeBillingCellsToTabs, writePayerPaid } from "@/utilities/billingPayments";
 import { BillingCellUpdate, FlightSheetWriteError } from "@/utilities/flightSheetWriter";
 import { logger } from "@/utilities/logger";
 
@@ -121,11 +123,36 @@ export async function closeBillingPeriod(
 ): Promise<ActionResult<{ payers: number; totalCents: number }>> {
   const access = await requireBillingAdmin();
   if ("error" in access) return { status: "error", error: access.error };
+  let closed: ActionResult<{ payers: number; totalCents: number }>;
+  try {
+    closed = await withBillingLock((client) => closePeriod(client, id, access.user));
+  } catch (error) {
+    log.error("Closing billing period failed", { err: error });
+    closed = {
+      status: "error",
+      error:
+        error instanceof FlightSheetWriteError
+          ? error.message
+          : "Jakson sulkeminen epäonnistui. Mitään ei tallennettu.",
+    };
+  }
+  if (closed.status === "error") return closed;
+
+  await syncFlightSheets(access.user.fullName || "laskuttaja", { wait: true });
+  revalidateBilling();
+  return closed;
+}
+
+async function closePeriod(
+  client: PoolClient,
+  id: number,
+  user: Session["user"]
+): Promise<ActionResult<{ payers: number; totalCents: number }>> {
   const period = await getBillingPeriod(id);
   if (!period) return { status: "error", error: "Jaksoa ei löytynyt" };
   if (period.closedAt) return { status: "error", error: "Jakso on jo suljettu" };
 
-  await syncFlightSheets(access.user.fullName || "laskuttaja", { wait: true });
+  await syncFlightSheets(user.fullName || "laskuttaja", { wait: true });
   const { bill, flights, charges } = await computeOpenPeriod(period);
   if (bill.blockers.length > 0) {
     const rows = bill.blockers.reduce((sum, blocker) => sum + blocker.rows.length, 0);
@@ -174,68 +201,48 @@ export async function closeBillingPeriod(
     input_hash: line.inputHash,
   }));
 
-  const client = await pool.connect();
-  try {
-    await client.query("BEGIN");
-    const locked = await client.query(
-      "SELECT closed_at FROM billing_periods WHERE id = $1 FOR UPDATE",
-      [id]
-    );
-    if (locked.rows[0]?.closed_at) {
-      throw new FlightSheetWriteError("Jakso on jo suljettu");
-    }
-    // A charge added or removed since the bill was worked out
-    const now = await client.query("SELECT id FROM billing_charges WHERE period_id = $1 ORDER BY id", [id]);
-    const used = charges.map((charge) => charge.id).sort((a, b) => a - b);
-    if (now.rows.map((row) => row.id).join() !== used.join()) {
-      throw new FlightSheetWriteError("Jakson veloitukset muuttuivat juuri. Yritä uudelleen.");
-    }
-    await client.query(
-      `INSERT INTO billing_payers (period_id, payer_key, payer_name, user_id, total_cents)
-       SELECT $1, p.key, p.name, p.user_id, p.total
-       FROM jsonb_to_recordset($2::jsonb) AS p(key text, name text, user_id text, total int)`,
-      [
-        id,
-        JSON.stringify(
-          bill.payers.map((p) => ({ key: p.key, name: p.name, user_id: p.userId, total: p.totalCents }))
-        ),
-      ]
-    );
-    await client.query(
-      `INSERT INTO billing_lines (period_id, payer_key, kind, flight_id, registration, flight_date,
-         purpose_code, minutes, landings, cents_per_hour, amount_cents, description, input_hash)
-       SELECT $1, l.payer_key, l.kind, l.flight_id, l.registration, l.flight_date, l.purpose_code,
-              l.minutes, l.landings, l.cents_per_hour, l.amount_cents, l.description, l.input_hash
-       FROM jsonb_to_recordset($2::jsonb) AS l(payer_key text, kind text, flight_id uuid,
-         registration text, flight_date date, purpose_code text, minutes int, landings int,
-         cents_per_hour int, amount_cents int, description text, input_hash text)`,
-      [id, JSON.stringify(lines)]
-    );
-    await client.query(
-      "UPDATE billing_periods SET closed_at = NOW(), closed_by = $2 WHERE id = $1",
-      [id, access.user.id]
-    );
-    // One write per aircraft tab. If a later tab fails, the earlier ones are
-    // put back to Tarkistettu: marked Laskutettu with nothing stored, those
-    // flights would count as billed by hand.
-    await writeBillingCellsToTabs(updates, ["Tarkistettu"], { status: "Tarkistettu", period: "" });
-    await client.query("COMMIT");
-  } catch (error) {
-    await client.query("ROLLBACK").catch(() => undefined);
-    log.error("Closing billing period failed", { err: error });
-    return {
-      status: "error",
-      error:
-        error instanceof FlightSheetWriteError
-          ? error.message
-          : "Jakson sulkeminen epäonnistui. Mitään ei tallennettu.",
-    };
-  } finally {
-    client.release();
+  const locked = await client.query(
+    "SELECT closed_at FROM billing_periods WHERE id = $1 FOR UPDATE",
+    [id]
+  );
+  if (locked.rows[0]?.closed_at) {
+    throw new FlightSheetWriteError("Jakso on jo suljettu");
   }
-
-  await syncFlightSheets(access.user.fullName || "laskuttaja", { wait: true });
-  revalidateBilling();
+  // A charge added or removed since the bill was worked out
+  const now = await client.query("SELECT id FROM billing_charges WHERE period_id = $1 ORDER BY id", [id]);
+  const used = charges.map((charge) => charge.id).sort((a, b) => a - b);
+  if (now.rows.map((row) => row.id).join() !== used.join()) {
+    throw new FlightSheetWriteError("Jakson veloitukset muuttuivat juuri. Yritä uudelleen.");
+  }
+  await client.query(
+    `INSERT INTO billing_payers (period_id, payer_key, payer_name, user_id, total_cents)
+     SELECT $1, p.key, p.name, p.user_id, p.total
+     FROM jsonb_to_recordset($2::jsonb) AS p(key text, name text, user_id text, total int)`,
+    [
+      id,
+      JSON.stringify(
+        bill.payers.map((p) => ({ key: p.key, name: p.name, user_id: p.userId, total: p.totalCents }))
+      ),
+    ]
+  );
+  await client.query(
+    `INSERT INTO billing_lines (period_id, payer_key, kind, flight_id, registration, flight_date,
+       purpose_code, minutes, landings, cents_per_hour, amount_cents, description, input_hash)
+     SELECT $1, l.payer_key, l.kind, l.flight_id, l.registration, l.flight_date, l.purpose_code,
+            l.minutes, l.landings, l.cents_per_hour, l.amount_cents, l.description, l.input_hash
+     FROM jsonb_to_recordset($2::jsonb) AS l(payer_key text, kind text, flight_id uuid,
+       registration text, flight_date date, purpose_code text, minutes int, landings int,
+       cents_per_hour int, amount_cents int, description text, input_hash text)`,
+    [id, JSON.stringify(lines)]
+  );
+  await client.query(
+    "UPDATE billing_periods SET closed_at = NOW(), closed_by = $2 WHERE id = $1",
+    [id, user.id]
+  );
+  // One write per aircraft tab. If a later tab fails, the earlier ones are
+  // put back to Tarkistettu: marked Laskutettu with nothing stored, those
+  // flights would count as billed by hand.
+  await writeBillingCellsToTabs(updates, ["Tarkistettu"], { status: "Tarkistettu", period: "" });
   return { status: "success", result: { payers: bill.payers.length, totalCents: bill.totalCents } };
 }
 

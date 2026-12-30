@@ -261,6 +261,11 @@ const FlightTable = ({
                     >
                       {statusLabel(flight.status)}
                     </span>
+                    {flight.changedAfterCheck && (
+                      <span className="block text-xs font-medium text-orange-900 mt-0.5">
+                        Muutettu tarkistuksen jälkeen
+                      </span>
+                    )}
                     {flight.statusChangedAt && (
                       <span className="block text-xs text-gray-600 mt-0.5">
                         {flight.statusChangedBy ?? "–"}, {formatDateTime(flight.statusChangedAt)}

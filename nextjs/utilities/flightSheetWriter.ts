@@ -24,6 +24,7 @@ import {
   typedColumnIndexes,
 } from "@/utilities/flightSheetParser";
 import { inputHash } from "@/utilities/flightInputHash";
+import { takeTurn } from "@/utilities/turns";
 import { logger } from "@/utilities/logger";
 
 const log = logger.child({ module: "flight-sheet-writer" });
@@ -41,25 +42,38 @@ export class FlightSheetWriteError extends Error {}
 // How long a writer waits for another one on the same aircraft. Each holds
 // the lock for a few Sheets requests, which time out after 20 s
 // (flightSheetSource.ts), so a hung request doesn't queue everyone for long.
-const LOCK_TIMEOUT = "15s";
+const LOCK_TIMEOUT_MS = 15_000;
+const BUSY = "Matkapäiväkirjaan tallennetaan juuri toista lentoa. Yritä hetken päästä uudelleen.";
 
 async function withAircraftLock<T>(
+  registration: string,
+  work: (tab: { sheetName: string; firstDataRow: number }) => Promise<T>
+): Promise<T> {
+  // Its turn in this process before a connection: utilities/turns.ts
+  const endTurn = await takeTurn(`flight-sheet:${registration}`, LOCK_TIMEOUT_MS);
+  if (!endTurn) throw new FlightSheetWriteError(BUSY);
+  try {
+    return await lockAircraft(registration, work);
+  } finally {
+    endTurn();
+  }
+}
+
+async function lockAircraft<T>(
   registration: string,
   work: (tab: { sheetName: string; firstDataRow: number }) => Promise<T>
 ): Promise<T> {
   const client = await connectionPool.connect();
   try {
     await client.query("BEGIN");
-    await client.query(`SET LOCAL lock_timeout = '${LOCK_TIMEOUT}'`);
+    await client.query(`SET LOCAL lock_timeout = '${LOCK_TIMEOUT_MS}ms'`);
     try {
       await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
         `flight-sheet:${registration}`,
       ]);
     } catch (error) {
       if ((error as { code?: string }).code === "55P03") {
-        throw new FlightSheetWriteError(
-          "Matkapäiväkirjaan tallennetaan juuri toista lentoa. Yritä hetken päästä uudelleen."
-        );
+        throw new FlightSheetWriteError(BUSY);
       }
       throw error;
     }
@@ -150,7 +164,10 @@ function checkNothingLost(before: ParsedSheet, after: ParsedSheet, changedIds: S
  */
 export async function appendFlightsToSheet(
   registration: string,
-  inputs: SheetFlightInput[]
+  inputs: SheetFlightInput[],
+  // Who may read an overlapping flight in the error: anyone for null (the
+  // biller), otherwise only a pilot of that flight, by their name in the sheet
+  readerName: string | null
 ): Promise<number[]> {
   return withAircraftLock(registration, async ({ sheetName, firstDataRow }) => {
     const sheet = getFlightSheet();
@@ -175,6 +192,14 @@ export async function appendFlightsToSheet(
 
     const overlap = overlapping(parsed, inputs);
     if (overlap) {
+      const reader = readerName === null ? null : nameKey(readerName);
+      const mayRead =
+        reader === null || [overlap.picName, overlap.secondName].some((name) => name && nameKey(name) === reader);
+      if (!mayRead) {
+        throw new FlightSheetWriteError(
+          `Koneella ${registration} on jo lento, joka on ajallisesti päällekkäin tämän kanssa. Tarkista päivä ja ajat. Jos ne ovat oikein, toinen lennon ohjaajista on ehkä jo kirjannut sen: kysy laskuttajalta.`
+        );
+      }
       throw new FlightSheetWriteError(
         `Koneella ${registration} on jo lento ${DateTime.fromISO(overlap.flightDate).toFormat("d.M.yyyy")} klo ${clock(
           overlap.takeoffAt!
@@ -301,6 +326,8 @@ export async function clearWebFlight(registration: string, id: string): Promise<
 export interface StatusChange {
   id: string;
   oldStatus: string | null;
+  // The flight as it now is in the sheet
+  inputHash: string;
 }
 
 /**
@@ -308,7 +335,8 @@ export interface StatusChange {
  * flight comes with the input hash and the Tila the biller saw: if the row
  * or its Tila has changed in the sheet since then (another biller, or a hand
  * edit), nothing is written and the changed rows are named. Flights in a
- * closed billing period are not touched.
+ * closed billing period are not touched. Returns every flight given, also
+ * those that had the Tila already.
  */
 export async function setFlightStatuses(
   registration: string,
@@ -360,14 +388,14 @@ export async function setFlightStatuses(
       );
     }
 
-    const changes = flights
-      .map(({ id }) => byId.get(id)!)
-      .filter((flight) => (flight.status ?? "") !== status);
+    const chosen = flights.map(({ id }) => byId.get(id)!);
     await sheet.writeCells(
       sheetName,
-      changes.map((flight) => ({ row: flight.row, column: statusColumn, value: status }))
+      chosen
+        .filter((flight) => (flight.status ?? "") !== status)
+        .map((flight) => ({ row: flight.row, column: statusColumn, value: status }))
     );
-    return changes.map((flight) => ({ id: flight.id!, oldStatus: flight.status }));
+    return chosen.map((flight) => ({ id: flight.id!, oldStatus: flight.status, inputHash: inputHash(flight) }));
   });
 }
 
@@ -471,7 +499,11 @@ export async function writePaperPage(
     return {
       appendedRows: rows.slice(0, page.append.length),
       // Each confirmed or corrected flight with the Tila it had
-      matched: matched.map(({ id }) => ({ id, oldStatus: byId.get(id)!.status })),
+      matched: matched.map(({ id }) => ({
+        id,
+        oldStatus: byId.get(id)!.status,
+        inputHash: inputHash(after.flights.find((flight) => flight.id === id) ?? byId.get(id)!),
+      })),
     };
   });
 }

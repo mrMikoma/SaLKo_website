@@ -59,6 +59,8 @@ export interface BillingFlight {
   purposeCode: string | null;
   status: string | null;
   inputHash: string | null;
+  // The input hash when it was marked Tarkistettu
+  checkedHash?: string | null;
 }
 
 // A line of a closed period
@@ -68,6 +70,9 @@ export interface BilledLine {
   flightId: string | null;
   minutes: number;
   amountCents: number;
+  registration: string | null;
+  flightDate: string | null;
+  purposeCode: string | null;
 }
 
 export interface BillingContext {
@@ -220,12 +225,13 @@ export function earnsFreeHour(ctx: BillingContext, flight: BillingFlight, userId
  */
 export function freeMinutesIn(start: number, minutes: number, settings: FreeHourSettings) {
   const cycle = settings.paidMinutes + settings.freeMinutes;
-  if (settings.freeMinutes <= 0 || cycle <= 0) return 0;
-  let free = 0;
-  for (let position = start; position < start + minutes; position++) {
-    if (position % cycle >= settings.paidMinutes) free++;
-  }
-  return free;
+  if (settings.freeMinutes <= 0 || cycle <= 0 || minutes <= 0) return 0;
+  // Free minutes among the first `position` ones; none before the start
+  const freeBefore = (position: number) =>
+    position <= 0
+      ? 0
+      : Math.floor(position / cycle) * settings.freeMinutes + Math.max(0, (position % cycle) - settings.paidMinutes);
+  return freeBefore(start + minutes) - freeBefore(start);
 }
 
 const label = (flight: BillingFlight) =>
@@ -348,6 +354,8 @@ export function billPeriod(input: PeriodInput, ctx: BillingContext): PeriodBill 
   for (const flight of flights) {
     if (!isChecked(flight.status)) {
       block("unchecked", "Tarkistamatta", flight.sheetRow);
+    } else if (flight.checkedHash && flight.checkedHash !== flight.inputHash) {
+      block("unchecked", "Muutettu taulukossa tarkistuksen jälkeen", flight.sheetRow);
     }
     const payer = payerOf(flight, ctx);
     if (payer.kind === "unknown_purpose") {
@@ -459,12 +467,15 @@ export function billPeriod(input: PeriodInput, ctx: BillingContext): PeriodBill 
             : key.slice(5);
       const bill = payerBill(key, name, key.startsWith("user:") ? key.slice(5) : null);
       const flight = changed.current;
+      // A removed flight's line keeps what it was billed as: the free hour
+      // counts minutes by aircraft and year
+      const was = changed.billed.find((line) => line.kind === "flight") ?? null;
       bill.lines.push({
         kind: "adjustment",
         flightId: changed.flightId,
-        registration: flight?.registration ?? null,
-        flightDate: flight?.flightDate ?? null,
-        purposeCode: flight?.purposeCode ?? null,
+        registration: (flight ?? was)?.registration ?? null,
+        flightDate: (flight ?? was)?.flightDate ?? null,
+        purposeCode: (flight ?? was)?.purposeCode ?? null,
         minutes: after.minutes - before.minutes,
         landings: 0,
         centsPerHour: null,
