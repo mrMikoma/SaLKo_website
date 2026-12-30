@@ -49,7 +49,7 @@ The club's details on the invoice (name, address, business ID, IBAN, BIC) come f
 ## For the bookkeeping
 
 - `/admin/laskut/csv` (or `?vuosi=2026`) lists the issued invoices for the accounting software: number, dates, reference, recipient, total, status and when paid.
-- Invoices are kept: the Accounting Act requires six years. A member with invoices can't be hard-deleted. Anonymising a member leaves the name and address on their invoices.
+- Invoices are kept: the Accounting Act requires six years. A member with invoices can't be hard-deleted. Anonymising a member leaves the name and address on their invoices and the emails that sent them; other emails to them lose both.
 
 ## Tables
 

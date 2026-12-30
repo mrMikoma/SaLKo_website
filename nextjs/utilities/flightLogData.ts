@@ -4,6 +4,7 @@ import { DateTime } from "luxon";
 import connectionPool from "@/utilities/db";
 import { getFlightSheet } from "@/utilities/flightSheetSource";
 import { SHEET_ZONE } from "@/utilities/flightSheetParser";
+import { CHANGED_AFTER_CHECK, UNCHECKED } from "@/utilities/flightReviewSql";
 import type { ExistingFlight } from "@/utilities/paperPage";
 
 /**
@@ -33,6 +34,8 @@ export interface SheetFlight {
   sheetUrl: string | null;
   // What the biller saw, sent back when they set Tila (flightSync.inputHash)
   inputHash: string | null;
+  // Edited in the sheet after it was marked Tarkistettu
+  changedAfterCheck: boolean;
   // The latest Tila change made on the website (admin pages only)
   statusChangedBy: string | null;
   statusChangedAt: string | null;
@@ -90,7 +93,8 @@ const FLIGHT_COLUMNS = `
   f.id, f.registration, f.sheet_row, f.flight_date, f.pic_name, f.second_name,
   f.persons_on_board, f.departure, f.arrival, f.takeoff_at, f.landing_at,
   f.airborne_minutes, f.landings, f.purpose_code, p.name_fi AS purpose_name,
-  f.remarks, f.source, f.status, f.input_hash, a.sheet_gid`;
+  f.remarks, f.source, f.status, f.input_hash, a.sheet_gid,
+  coalesce(${CHANGED_AFTER_CHECK}, FALSE) AS changed_after_check`;
 
 const FLIGHT_JOINS = `
   FROM sheet_flights f
@@ -110,15 +114,6 @@ const STATUS_CHANGE = `
     ORDER BY c.changed_at DESC
     LIMIT 1
   ) sc ON TRUE`;
-
-// Not yet compared with the paper book: Kirjattu, Korjattava or a Tila the
-// sync doesn't know. A flight in a closed period counts as billed whatever
-// its Tila says: someone may have edited it in the sheet since (the sync
-// reports that).
-const UNCHECKED = `
-  ((f.status IS NULL
-    OR lower(trim(f.status)) NOT IN ('tarkistettu', 'laskutettu', 'ei laskuteta', 'maksettu'))
-   AND NOT EXISTS (SELECT 1 FROM billing_lines b WHERE b.flight_id = f.id))`;
 
 const sameStatus = (a: unknown, b: unknown) =>
   String(a ?? "").trim().toLowerCase() === String(b ?? "").trim().toLowerCase();
@@ -148,6 +143,7 @@ function toFlight(
     status: (row.status as string) ?? null,
     sheetUrl: rowUrl(row.sheet_gid as string | null, row.sheet_row as number),
     inputHash: (row.input_hash as string) ?? null,
+    changedAfterCheck: Boolean(row.changed_after_check),
     ...(row.status_changed_at && sameStatus(row.status_changed_to, row.status)
       ? {
           statusChangedBy: (row.status_changed_by as string) ?? null,

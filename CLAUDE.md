@@ -98,6 +98,7 @@ Tables (defined in `postgres/init/01-schema.sql`):
 - **`invoices`** and **`invoice_lines`** — bills the site issues and emails: a closed period's flights per payer, or other charges (membership, hangar…). Numbered per year when sent, with a Finnish reference number; see `nextjs/docs/INVOICES.md`.
 - **`email_outbox`** — every email the site sends, stored before it goes out, with its status (`utilities/mail.ts`, `nextjs/docs/MAIL_SETUP.md`).
 - **`metar_data`** — METAR weather records for EFSA, upserted every 2 min by the cronjob, retained 7 days.
+- **`blocked_logins`** — keyed hashes of removed members' Workspace addresses and Google IDs, so a Google login doesn't recreate the account.
 - `accounts`, `sessions`, `verification_tokens` — NextAuth adapter tables (sessions themselves are JWTs).
 
 `postgres/init/02–04` seed an admin, a test user, a guest user, bulletins and bookings.
@@ -121,18 +122,18 @@ Rules for migration files:
 ### Authentication (NextAuth v5)
 
 Configured in `auth.ts`. Two providers:
-1. **Google OAuth** — restricted to the club's Workspace: `signIn` requires the ID token's `hd` claim to be `savonlinnanlentokerho.fi` and `email_verified` to be true (`utilities/googleWorkspace.ts`). The `hd` request parameter is only a hint for the account chooser. First login auto-creates a `user`-role record.
+1. **Google OAuth** — restricted to the club's Workspace: `signIn` requires the ID token's `hd` claim to be `savonlinnanlentokerho.fi` and `email_verified` to be true (`utilities/googleWorkspace.ts`). The `hd` request parameter is only a hint for the account chooser. First login auto-creates a `user`-role record, except for an address or Google account that an admin removed from the site (anonymised, deleted, or an account's old email): those are in `blocked_logins` as hashes keyed with `NEXTAUTH_SECRET`, until an admin makes an account for the address (`utilities/blockedLogins.ts`).
 2. **Credentials** — email + bcrypt password, validated by `LoginFormSchema` (Zod).
 
 The JWT callback fetches `id`, `roles`, and `full_name` from the DB for both providers, and stamps the login time (`authAt`). The session callback re-fetches the same fields on every request to keep role data fresh. It returns `null` (invalidating the session) when:
 - the user is deleted or deactivated;
-- the session logged in before `users.sessions_revoked_at`, or `users.session_version` has changed since it logged in. A password change or reset, a deactivation and an anonymisation set the first and raise the second; the number leaves no gap where the whole-second time could (a password change and a deactivation also delete the account's open reset links);
+- the session logged in before `users.sessions_revoked_at`, or `users.session_version` has changed since it logged in. A password change or reset, a deactivation and an anonymisation set the first and raise the second; the number leaves no gap where the whole-second time could (a password change, a deactivation and a new email also delete the account's open reset links);
 - the account is guest-only;
 - the database fails.
 
 next-auth then still hands out a bare session without `id`, so checks look at `session.user.id`, as `proxy.ts` does.
 
-Failed password logins are rate-limited in `authorize()` (`utilities/loginLimits.ts`, `utilities/rateLimit.ts`): 10 per email address in 15 minutes, and 20 per IP address in a minute. Wrong current passwords in `changePassword` have the same per-account budget. Unknown addresses are compared against a dummy hash, so timing doesn't reveal accounts. Accounts whose emails differ only in case are tried exact spelling first. Anonymous guest bookings are limited to 10 an hour per IP, and to at most 14 days starting from today.
+Failed password logins are rate-limited in `authorize()` (`utilities/loginLimits.ts`, `utilities/rateLimit.ts`): 10 per email address from one IP address in 15 minutes, 20 per IP address in a minute, and 100 per email address from anywhere in an hour (so nobody can keep a member out just by knowing their address). An attempt is counted before its password is checked and taken back when it was right; an IPv6 address counts as its /64. Wrong current passwords in `changePassword` have the same per-account budget. Unknown addresses are compared against a dummy hash, so timing doesn't reveal accounts. Accounts whose emails differ only in case are tried exact spelling first. Anonymous guest bookings are limited to 10 an hour per IP, and to at most 14 days starting from today.
 
 Session strategy is JWT with 30-day expiry. `trustHost: true` is required because the app runs behind Traefik.
 

@@ -183,7 +183,9 @@ async function deliverOne(id: number): Promise<Delivery> {
       })
     );
     await connectionPool.query(
-      `UPDATE email_outbox SET status = 'sent', sent_at = NOW(), delivered_to = $2, provider_id = $3
+      // queued_mode is empty when the recipient was removed while it was sent
+      `UPDATE email_outbox SET status = 'sent', sent_at = NOW(), provider_id = $3,
+         delivered_to = CASE WHEN queued_mode IS NOT NULL THEN $2 END
        WHERE id = $1`,
       [id, message.to.address, providerId]
     );

@@ -72,6 +72,14 @@ const flight = (changes: Partial<BillingFlight> = {}): BillingFlight => ({
 const bill = (flights: BillingFlight[], input: Partial<PeriodInput> = {}, context = ctx()) =>
   billPeriod({ flights, earlierEligible: new Map(), changed: [], ...input }, context);
 
+test("a flight edited in the sheet after its check needs a new one", () => {
+  const edited = bill([flight({ sheetRow: 9, checkedHash: "before" })]);
+  expect(edited.blockers).toEqual([
+    { kind: "unchecked", message: "Muutettu taulukossa tarkistuksen jälkeen", rows: [9] },
+  ]);
+  expect(bill([flight({ checkedHash: "h" })]).blockers).toEqual([]);
+});
+
 describe("who pays and how much", () => {
   test("the PIC, at the lower price with the season's equipment fee", () => {
     const result = bill([flight()]);
@@ -212,7 +220,7 @@ describe("the free hour", () => {
 });
 
 describe("flights changed after their period closed", () => {
-  const billed = [{ payerKey: "user:u1", kind: "flight" as const, flightId: "x", minutes: 40, amountCents: 40 * 310 }];
+  const billed = [{ payerKey: "user:u1", kind: "flight" as const, flightId: "x", minutes: 40, amountCents: 40 * 310, registration: "OH-CON", flightDate: "2026-06-01", purposeCode: "MAT" }];
 
   test("a longer flight is corrected by the difference", () => {
     const result = bill([], { changed: [{ flightId: "x", current: flight({ id: "x", airborneMinutes: 45 }), billed }] });
@@ -229,6 +237,13 @@ describe("flights changed after their period closed", () => {
       ["user:u1", -40 * 310],
       ["name:vvieras", 40 * 500],
     ]);
+  });
+
+  test("a removed flight's credit keeps its aircraft and day, which the free hour counts by", () => {
+    const removed = bill([], { changed: [{ flightId: "x", current: null, billed }] });
+    expect(removed.payers[0].lines[0]).toMatchObject({
+      registration: "OH-CON", flightDate: "2026-06-01", purposeCode: "MAT", minutes: -40,
+    });
   });
 
   test("a removed flight is credited; an unchanged amount gives no line", () => {

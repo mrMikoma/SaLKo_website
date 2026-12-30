@@ -7,7 +7,7 @@ import { SESSION_ENDED } from "@/utilities/errorText";
 import { hasPermission } from "@/utilities/roles";
 import { isBillingEnabled } from "@/utilities/features";
 import { deliverEmails, DeliveryStatus, queueEmail } from "@/utilities/mail";
-import { MAIL_PURPOSES, mailMode, redirectAddress, typedAddressSchema } from "@/utilities/mailConfig";
+import { MAIL_PURPOSES, mailMode, redirectAddress, REMOVED_ADDRESS, typedAddressSchema } from "@/utilities/mailConfig";
 import { logger } from "@/utilities/logger";
 import type { ActionResult } from "@/utilities/actionResult";
 
@@ -105,7 +105,7 @@ export async function retryEmail(id: number): Promise<ActionResult<{ text: strin
     // deliverEmails skips these too; this says why
     const stored = (
       await pool.query(
-        `SELECT o.kind, o.queued_mode, i.status AS invoice_status
+        `SELECT o.kind, o.queued_mode, o.to_address, i.status AS invoice_status
          FROM email_outbox o LEFT JOIN invoices i ON i.id = o.invoice_id
          WHERE o.id = $1`,
         [id]
@@ -114,6 +114,9 @@ export async function retryEmail(id: number): Promise<ActionResult<{ text: strin
     if (!stored) return { status: "error", error: "Viestiä ei löytynyt" };
     if (stored.invoice_status === "cancelled") {
       return { status: "error", error: "Lasku on mitätöity, joten viestiä ei lähetetä." };
+    }
+    if (stored.to_address === REMOVED_ADDRESS) {
+      return { status: "error", error: "Vastaanottajan tili on poistettu, joten viestiä ei lähetetä." };
     }
     if (stored.queued_mode !== mailMode()) {
       return {

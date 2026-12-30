@@ -23,6 +23,8 @@ import {
   SHEET_ZONE,
 } from "@/utilities/flightSheetParser";
 import { inputHash } from "@/utilities/flightInputHash";
+import { CHANGED_AFTER_CHECK } from "@/utilities/flightReviewSql";
+import { isTaken, takeTurn } from "@/utilities/turns";
 import { logger } from "@/utilities/logger";
 
 const log = logger.child({ module: "flight-sync" });
@@ -97,20 +99,26 @@ function toRecord(flight: ParsedFlight) {
   };
 }
 
+// checked_hash is the flight as it was when it became Tarkistettu, on the
+// website or by hand in the sheet. It stays when the flight is edited later,
+// so input_hash then differs from it and the flight needs a new check. It is
+// kept through billing, and starts over when Tila goes back.
+const CHECKED = (status: string) => `lower(trim(coalesce(${status}, ''))) = 'tarkistettu'`;
 const UPSERT_FLIGHTS = `
   INSERT INTO sheet_flights (
     id, registration, sheet_row, flight_date, pic_name, pic_key, second_name, second_key,
     persons_on_board, departure, arrival, takeoff_at, landing_at, airborne_minutes,
     airframe_minutes, landings, total_landings, purpose_code, fuel_litres, oil_quarts,
     hour_meter, remarks, log_page, book_total, book_error, maintenance, source, status,
-    billing_period, raw, content_hash, input_hash, synced_at, missing_since
+    billing_period, raw, content_hash, input_hash, checked_hash, synced_at, missing_since
   )
   SELECT
     f.id, $2, f.sheet_row, f.flight_date, f.pic_name, f.pic_key, f.second_name, f.second_key,
     f.persons_on_board, f.departure, f.arrival, f.takeoff_at, f.landing_at, f.airborne_minutes,
     f.airframe_minutes, f.landings, f.total_landings, f.purpose_code, f.fuel_litres, f.oil_quarts,
     f.hour_meter, f.remarks, f.log_page, f.book_total, f.book_error, f.maintenance, f.source, f.status,
-    f.billing_period, f.raw, f.content_hash, f.input_hash, NOW(), NULL
+    f.billing_period, f.raw, f.content_hash, f.input_hash,
+    CASE WHEN ${CHECKED("f.status")} THEN f.input_hash END, NOW(), NULL
   FROM jsonb_to_recordset($1::jsonb) AS f(
     id uuid, sheet_row int, flight_date date, pic_name text, pic_key text, second_name text,
     second_key text, persons_on_board smallint, departure text, arrival text,
@@ -134,12 +142,17 @@ const UPSERT_FLIGHTS = `
     book_error = EXCLUDED.book_error, maintenance = EXCLUDED.maintenance, source = EXCLUDED.source,
     status = EXCLUDED.status, billing_period = EXCLUDED.billing_period, raw = EXCLUDED.raw,
     content_hash = EXCLUDED.content_hash, input_hash = EXCLUDED.input_hash, synced_at = NOW(),
+    checked_hash = CASE
+      WHEN ${CHECKED("EXCLUDED.status")} THEN COALESCE(sheet_flights.checked_hash, EXCLUDED.input_hash)
+      WHEN lower(trim(EXCLUDED.status)) IN ('laskutettu', 'ei laskuteta', 'maksettu') THEN sheet_flights.checked_hash
+    END,
     missing_since = NULL
   WHERE sheet_flights.content_hash IS DISTINCT FROM EXCLUDED.content_hash
      OR sheet_flights.input_hash IS DISTINCT FROM EXCLUDED.input_hash
      OR sheet_flights.sheet_row <> EXCLUDED.sheet_row
      OR sheet_flights.registration <> EXCLUDED.registration
      OR sheet_flights.missing_since IS NOT NULL
+     OR (sheet_flights.checked_hash IS NULL AND ${CHECKED("EXCLUDED.status")})
   RETURNING id`;
 
 interface SyncContext {
@@ -351,6 +364,15 @@ async function syncTab(
         registration,
       ]
     );
+    const changedSinceCheck = await client.query(
+      `INSERT INTO sheet_flight_issues (registration, sheet_row, flight_id, kind, message)
+       SELECT f.registration, f.sheet_row, f.id, 'changed_after_check',
+              'Lentoa on muutettu taulukossa sen jälkeen, kun se merkittiin tarkistetuksi. Tarkista se uudelleen.'
+       FROM sheet_flights f
+       WHERE f.registration = $1 AND f.missing_since IS NULL AND ${CHANGED_AFTER_CHECK}
+         AND NOT EXISTS (SELECT 1 FROM billing_lines b WHERE b.flight_id = f.id)`,
+      [registration]
+    );
     if (context.tabIds.has(sheet_name)) {
       await client.query("UPDATE aircraft_sheets SET sheet_gid = $2 WHERE registration = $1", [
         registration,
@@ -362,7 +384,7 @@ async function syncTab(
       rowsRead: parsed.flights.length,
       rowsChanged: upserted.rowCount ?? 0,
       idsAssigned: newIds.length,
-      issues: issues.length,
+      issues: issues.length + (changedSinceCheck.rowCount ?? 0),
     };
   } catch (error) {
     // Before anything else on this connection, or the next query fails with
@@ -371,6 +393,8 @@ async function syncTab(
     throw error;
   }
 }
+
+const SYNC_WAIT_MS = 30_000;
 
 export async function syncFlightSheets(
   triggeredBy: string,
@@ -382,6 +406,18 @@ export async function syncFlightSheets(
     return emptySummary("error", "Tietokantayhteys puuttuu");
   }
 
+  // Its turn in this process before a connection: utilities/turns.ts
+  if (!wait && isTaken("flight-sync")) return emptySummary("busy");
+  const endTurn = await takeTurn("flight-sync", SYNC_WAIT_MS);
+  if (!endTurn) return emptySummary("busy");
+  try {
+    return await runSync(triggeredBy, wait);
+  } finally {
+    endTurn();
+  }
+}
+
+async function runSync(triggeredBy: string, wait: boolean): Promise<SyncSummary> {
   const client = await connectionPool.connect();
   // The sync lock is held by this connection's session. If it can't be
   // released, the connection is closed instead of going back to the pool,
@@ -445,11 +481,11 @@ export async function syncFlightSheets(
         webEntries: new Map(
           (
             await client.query(
-              `SELECT e.id, e.user_id, u.full_name FROM flight_log_web_entries e
+              `SELECT e.id, e.user_id, e.logged_name, u.full_name FROM flight_log_web_entries e
                JOIN users u ON u.id = e.user_id
                WHERE e.undone_at IS NULL`
             )
-          ).rows.map((row) => [row.id, { userId: row.user_id, fullName: row.full_name }])
+          ).rows.map((row) => [row.id, { userId: row.user_id, fullName: row.full_name, loggedName: row.logged_name }])
         ),
         tabIds: await sheet.tabIds(),
         today: DateTime.now().setZone(SHEET_ZONE).toISODate()!,

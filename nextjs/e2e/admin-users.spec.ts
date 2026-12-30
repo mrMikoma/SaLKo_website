@@ -1,3 +1,4 @@
+import { createHmac } from "crypto";
 import { Pool } from "pg";
 import type { Browser, Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
@@ -16,6 +17,9 @@ const FULL_NAME = "E2E Käyttäjä";
 const PASSWORD = "Alku-salasana1!";
 const NEW_PASSWORD = "Uusi-salasana2!";
 const OWN_PASSWORD = "Oma-salasana3!";
+// An address of the club's Workspace, which a Google login could use
+const CLUB_EMAIL = "e2e-kayttaja@savonlinnanlentokerho.fi";
+const OUTBOX_SUBJECT = "E2E: viesti poistuvalle jäsenelle";
 
 async function query<T>(sql: string, params: unknown[] = []): Promise<T[]> {
   const pool = new Pool({ connectionString: process.env.DATABASE_CONNECTION_STRING });
@@ -26,10 +30,18 @@ async function query<T>(sql: string, params: unknown[] = []): Promise<T[]> {
   }
 }
 
+// As in utilities/blockedLogins.ts
+const clubEmailKey = () =>
+  createHmac("sha256", process.env.NEXTAUTH_SECRET ?? "").update(`blocked-login:email:${CLUB_EMAIL}`).digest("hex");
+const clubEmailBlocked = async () =>
+  (await query("SELECT 1 FROM blocked_logins WHERE key_hash = $1", [clubEmailKey()])).length > 0;
+
 let userId: string | null = null;
 
 const removeUser = async () => {
-  await query("DELETE FROM users WHERE lower(email) = $1 OR id = $2", [EMAIL, userId ?? ""]);
+  await query("DELETE FROM users WHERE lower(email) IN ($1, $2) OR id = $3", [EMAIL, CLUB_EMAIL, userId ?? ""]);
+  await query("DELETE FROM email_outbox WHERE subject = $1", [OUTBOX_SUBJECT]);
+  await query("DELETE FROM blocked_logins WHERE key_hash = $1", [clubEmailKey()]);
 };
 test.beforeAll(removeUser);
 test.afterAll(removeUser);
@@ -239,7 +251,36 @@ test("changing the password allows ten wrong current passwords, then waits", asy
   await member.context.close();
 });
 
+test("a new email ends an earlier reset link, and the old one can't make a new account", async ({ page, browser }) => {
+  const link = await makeResetLink(page);
+  const setEmail = async (email: string) => {
+    await page.goto("/admin/users");
+    await userRow(page).getByRole("button", { name: "Muokkaa tietoja" }).click();
+    await page.getByRole("textbox", { name: /Sähköposti/ }).fill(email);
+    await page.getByRole("button", { name: "Tallenna", exact: true }).click();
+    // The form is a row of its own, with the name in its heading
+    await expect(page.getByRole("button", { name: "Peruuta" })).toHaveCount(0);
+    await expect(userRow(page)).toContainText(email);
+  };
+  await setEmail(CLUB_EMAIL);
+  expect(await clubEmailBlocked()).toBe(false);
+  const reset = await useResetLink(browser, link, PASSWORD);
+  await expect(reset.page.getByText(/Linkki on vanhentunut tai jo käytetty/)).toBeVisible();
+  await reset.context.close();
+  await setEmail(EMAIL);
+  expect(await clubEmailBlocked()).toBe(true);
+  // An admin who gives the address to an account lets it back in
+  await setEmail(CLUB_EMAIL);
+  expect(await clubEmailBlocked()).toBe(false);
+  await setEmail(EMAIL);
+});
+
 test("anonymising removes the personal details", async ({ page }) => {
+  await query(
+    `INSERT INTO email_outbox (from_name, kind, to_address, to_name, subject, body_text, status, queued_mode)
+     VALUES ('SaLKo', 'test', $1, $2, $3, 'Testi', 'held', 'off')`,
+    [EMAIL, FULL_NAME, OUTBOX_SUBJECT]
+  );
   page.on("dialog", (dialog) => dialog.accept());
   await page.goto("/admin/users");
   await userRow(page).getByRole("button", { name: "Anonymisoi" }).click();
@@ -254,6 +295,14 @@ test("anonymising removes the personal details", async ({ page }) => {
     email: `poistettu-${userId}@salko.invalid`,
     deactivated: true,
   });
+
+  // The address stays out of a new Google login, and out of the sent messages
+  expect(await query("SELECT 1 FROM email_outbox WHERE to_address = $1", [EMAIL])).toEqual([]);
+  const [message] = await query<{ to_address: string; to_name: string | null; queued_mode: string | null }>(
+    "SELECT to_address, to_name, queued_mode FROM email_outbox WHERE subject = $1",
+    [OUTBOX_SUBJECT]
+  );
+  expect(message).toEqual({ to_address: "poistettu@salko.invalid", to_name: null, queued_mode: null });
 
   // Nothing left to do with it but delete it
   const row = page.getByRole("row").filter({ hasText: `poistettu-${userId}@salko.invalid` });

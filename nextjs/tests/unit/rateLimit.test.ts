@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { clientIp, MAX_KEYS, RateLimiter, waitText } from "@/utilities/rateLimit";
+import { clientIp, ipKey, MAX_KEYS, RateLimiter, waitText } from "@/utilities/rateLimit";
 
 const MINUTE = 60_000;
 
@@ -38,6 +38,22 @@ describe("the rate limiter", () => {
     expect(limiter.blockedFor("a", t + 2)).toBeGreaterThan(0);
     limiter.hit("a", t + 2 * MINUTE);
     expect(limiter.blockedFor("a", t + 2 * MINUTE)).toBe(0);
+  });
+
+  test("a hit can be taken back, with the block it caused", () => {
+    const limiter = new RateLimiter("test-undo", 2, MINUTE, MINUTE);
+    const undoFirst = limiter.hit("a", 1);
+    undoFirst();
+    undoFirst();
+    limiter.hit("a", 2);
+    expect(limiter.blockedFor("a", 2)).toBe(0);
+    const undoBlock = limiter.hit("a", 3);
+    expect(limiter.blockedFor("a", 3)).toBeGreaterThan(0);
+    undoBlock();
+    expect(limiter.blockedFor("a", 3)).toBe(0);
+    // The failure before it still counts
+    limiter.hit("a", 4);
+    expect(limiter.blockedFor("a", 4)).toBeGreaterThan(0);
   });
 
   test("two limiters with the same name share their counts, as two copies of the module would", () => {
@@ -86,4 +102,12 @@ describe("the visitor's address", () => {
     expect(waitText(61_000)).toBe("2 minuutin");
     expect(waitText(0)).toBe("1 minuutin");
   });
+});
+
+test("an IPv6 address counts by its /64 network, an IPv4 address by itself", () => {
+  expect(ipKey("203.0.113.5")).toBe("203.0.113.5");
+  expect(ipKey("2001:db8:1:2:aaaa::1")).toBe("2001:db8:1:2::/64");
+  expect(ipKey("2001:0DB8:0001:0002:1:2:3:4")).toBe("2001:db8:1:2::/64");
+  expect(ipKey("2001:db8::1")).toBe("2001:db8:0:0::/64");
+  expect(ipKey("unknown")).toBe("unknown");
 });

@@ -149,6 +149,13 @@ const normalizeHeader = (value: SheetValue) =>
     .trim()
     .toLowerCase();
 
+// Control characters (other than tab and line breaks) and halves of a
+// surrogate pair: Postgres refuses them, so one in a remark would stop the
+// whole sync
+const UNSTORABLE =
+  /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+export const storable = (value: string) => value.replace(UNSTORABLE, "");
+
 const isBlank = (value: SheetValue | undefined) =>
   value === undefined || value === null || String(value).trim() === "";
 
@@ -269,9 +276,12 @@ export function columnLetter(index: number): string {
  */
 
 export function parseFlightSheet(
-  values: SheetValues,
+  sheetValues: SheetValues,
   firstDataRow = 3
 ): ParsedSheet {
+  const values = sheetValues.map((row) =>
+    row?.map((value) => (typeof value === "string" ? storable(value) : value))
+  );
   const headers = values[0] ?? [];
   const columns: Partial<Record<SheetColumn, number>> = {};
   const wanted = new Map(
@@ -864,7 +874,10 @@ export interface SheetFlightInput {
 // Sheets keep it as typed, so a remark like "=IMAGE(...)" never becomes a
 // formula in the club's sheet and an ID never turns into a number. Sheets
 // doesn't show or return the apostrophe.
-const asText = (value: string | null): string => (value ? `'${value}` : "");
+const asText = (value: string | null): string => {
+  const text = storable(value ?? "");
+  return text ? `'${text}` : "";
+};
 // "14:05" as a fraction of a day, the number a time cell holds
 const timeOfDay = (clock: string): number | "" => {
   const minutes = parseTimeOfDay(clock);
@@ -964,6 +977,8 @@ export function clearedFlightCells(
 export interface WebEntry {
   userId: string;
   fullName: string | null;
+  // The name logFlights wrote, whatever the member's name is now
+  loggedName: string | null;
 }
 
 /** Whose a name is in pilot_aliases: a member, or no member (userId null) */
@@ -988,9 +1003,12 @@ export function findWebEntryNameIssues(
   const issues: FlightIssue[] = [];
   for (const flight of flights) {
     const entry = flight.id ? entries.get(flight.id) : undefined;
-    if (!entry?.fullName) continue;
-    // The names logFlights writes for this member
-    const own = new Set([sheetNameFor(entry.fullName), entry.fullName.trim()].filter(Boolean).map(nameKey));
+    if (!entry) continue;
+    // Entries from before the name was stored: the names logFlights would write
+    const names = entry.loggedName
+      ? [entry.loggedName]
+      : [sheetNameFor(entry.fullName ?? ""), (entry.fullName ?? "").trim()];
+    const own = new Set(names.filter(Boolean).map(nameKey));
     for (const name of [flight.picName, flight.secondName]) {
       if (!name || !own.has(nameKey(name))) continue;
       const owner = owners.get(nameKey(name));
@@ -1001,7 +1019,7 @@ export function findWebEntryNameIssues(
         row: flight.row,
         flightId: flight.id,
         kind: "web_entry_name",
-        message: `${entry.fullName} kirjasi lennon sivulla nimellä ${name}, mutta nimi on ${whose}. Yhdistä nimi oikealle jäsenelle (Lentäjien nimet) tai korjaa rivin nimi.`,
+        message: `${entry.fullName ?? "Jäsen"} kirjasi lennon sivulla nimellä ${name}, mutta nimi on ${whose}. Yhdistä nimi oikealle jäsenelle (Lentäjien nimet) tai korjaa rivin nimi.`,
       });
     }
   }

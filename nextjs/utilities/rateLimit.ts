@@ -48,19 +48,38 @@ export class RateLimiter {
     return entry && entry.blockedUntil > now ? entry.blockedUntil - now : 0;
   }
 
-  /** Records an event; the one that reaches the limit blocks the key */
-  hit(key: string, now = Date.now()): void {
+  /**
+   * Records an event; the one that reaches the limit blocks the key. Returns
+   * a function that takes this event back, and the block if it caused one.
+   */
+  hit(key: string, now = Date.now()): () => void {
     if (this.entries.size >= MAX_KEYS) this.prune(now);
     const entry = this.entries.get(key) ?? { times: [], blockedUntil: 0 };
     entry.times = entry.times.filter((time) => time > now - this.windowMs);
     entry.times.push(now);
-    if (entry.times.length >= this.limit) {
+    const before = entry.times.slice(0, -1);
+    const blocks = entry.times.length >= this.limit;
+    if (blocks) {
       entry.blockedUntil = now + this.blockMs;
       entry.times = [];
     }
     // Last in the map's order: the most recently hit
     this.entries.delete(key);
     this.entries.set(key, entry);
+
+    let undone = false;
+    return () => {
+      if (undone || this.entries.get(key) !== entry) return;
+      undone = true;
+      if (blocks) {
+        if (entry.blockedUntil !== now + this.blockMs) return;
+        entry.blockedUntil = 0;
+        entry.times = [...before, ...entry.times];
+      } else {
+        const index = entry.times.indexOf(now);
+        if (index !== -1) entry.times.splice(index, 1);
+      }
+    };
   }
 
   /** Forgets the key, e.g. after a successful login */
@@ -102,6 +121,24 @@ export function clientIp(headers: Headers): string {
     headers.get("x-real-ip")?.trim() ||
     "unknown"
   );
+}
+
+/**
+ * The address to count by: an IPv6 address as its /64 network, which one
+ * connection usually gets whole, so that changing the end of the address
+ * doesn't start a new count
+ */
+export function ipKey(ip: string): string {
+  const address = ip.toLowerCase().split("%")[0];
+  if (!address.includes(":") || address.includes(".")) return address;
+  const [head, tail] = address.split("::");
+  const groups = head ? head.split(":") : [];
+  if (tail !== undefined) {
+    const end = tail ? tail.split(":") : [];
+    while (groups.length + end.length < 8) groups.push("0");
+    groups.push(...end);
+  }
+  return `${groups.slice(0, 4).map((group) => group.replace(/^0+(?=.)/, "")).join(":")}::/64`;
 }
 
 /** "15 minuutin" / "1 minuutin": how long to wait, in Finnish, rounded up */
